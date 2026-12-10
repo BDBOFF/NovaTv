@@ -329,6 +329,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         loading = true
         error = null
         loadingText = "Connexion au serveur…"
+        catalogSavedAt = 0L
+        snapRef = null
         try {
             val app = getApplication<Application>()
             val c: com.nova.tv.data.Source =
@@ -347,9 +349,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 storage.upsertAccount(acc)
                 storage.setActive(acc.id)
                 applyCatalog(saved)
+                catalogSavedAt = saved.savedAt
+                snapRef = snap
                 buildIndexes()
                 enterMain(acc)
-                viewModelScope.launch { backgroundRefresh(c, snap, saved) }
+                viewModelScope.launch {
+                    if (System.currentTimeMillis() - saved.savedAt >= XtreamClient.CATALOG_TTL) refreshCatalog()
+                    else runCatching { c.login() }.getOrNull()?.let { if (client === c) info = it }
+                }
                 return null
             }
 
@@ -361,6 +368,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             loadingText = "Chargement des chaînes, films et séries…"
             val d = loadCatalog(c, force)
             applyCatalog(d)
+            catalogSavedAt = d.savedAt
+            snapRef = snap
             loadingText = "Préparation de l'interface…"
             buildIndexes()
             enterMain(acc)
@@ -417,35 +426,71 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { license.revalidateIfNeeded() }
     }
 
-    /** Après un démarrage rapide : vérifie le compte et rafraîchit le catalogue s'il date. */
-    private suspend fun backgroundRefresh(
-        c: com.nova.tv.data.Source,
-        snap: com.nova.tv.data.CatalogSnapshot,
-        saved: com.nova.tv.data.CatalogSnapshot.Data,
-    ) {
+    /** Date du catalogue affiché (0 = inconnue) et copie binaire associée. */
+    var catalogSavedAt by mutableStateOf(0L)
+        private set
+    var catalogRefreshing by mutableStateOf(false)
+        private set
+    private var snapRef: com.nova.tv.data.CatalogSnapshot? = null
+
+    private fun currentCatalog() = com.nova.tv.data.CatalogSnapshot.Data(
+        catalogSavedAt, liveCategories, movieCategories, seriesCategories, channels, movies, series,
+    )
+
+    /** Au retour au premier plan : relance la mise à jour si le catalogue a plus de 6 h. */
+    fun refreshCatalogIfStale() {
+        if (client !is XtreamClient || catalogRefreshing || catalogSavedAt == 0L) return
+        if (System.currentTimeMillis() - catalogSavedAt < XtreamClient.CATALOG_TTL) return
+        viewModelScope.launch { refreshCatalog() }
+    }
+
+    /**
+     * Retélécharge tout le catalogue en arrière-plan (films, séries, chaînes) sans bloquer l'écran.
+     * La date n'avance que si tout a vraiment été téléchargé : en cas d'échec, on réessaiera.
+     * Renvoie un message d'erreur, ou null si c'est bon.
+     */
+    suspend fun refreshCatalog(): String? {
+        val c = client as? XtreamClient ?: return "Pour une playlist M3U, utilisez « Recharger » dans le menu du profil."
+        val snap = snapRef ?: return "Chargement du catalogue en cours, réessayez dans un instant."
+        if (catalogRefreshing) return null
+        catalogRefreshing = true
         try {
-            val inf = c.login()
-            if (client !== c) return
-            info = inf
-        } catch (e: Exception) {
-            // hors ligne ou serveur lent : on garde le catalogue connu
-            return
+            try {
+                val inf = c.login()
+                if (client !== c) return null
+                info = inf
+            } catch (e: Exception) {
+                return "Serveur injoignable pour le moment. Le catalogue actuel est conservé."
+            }
+            c.usedStaleCache = false
+            val d = try { loadCatalog(c, true) } catch (e: Exception) { return "Téléchargement impossible. Réessayez plus tard." }
+            if (client !== c) return null
+            val old = currentCatalog()
+            val lost = (old.movies.isNotEmpty() && d.movies.isEmpty()) ||
+                (old.series.isNotEmpty() && d.series.isEmpty()) ||
+                (old.channels.isNotEmpty() && d.channels.isEmpty()) ||
+                (old.liveCategories.isNotEmpty() && d.liveCategories.isEmpty()) ||
+                (old.vodCategories.isNotEmpty() && d.vodCategories.isEmpty()) ||
+                (old.seriesCategories.isNotEmpty() && d.seriesCategories.isEmpty())
+            if (c.usedStaleCache || lost || (d.movies.isEmpty() && d.series.isEmpty() && d.channels.isEmpty())) {
+                return "Le serveur n'a pas tout envoyé (connexion trop lente ?). Le catalogue actuel est conservé, nouvel essai plus tard."
+            }
+            fun print(x: com.nova.tv.data.CatalogSnapshot.Data): List<Long> = listOf(
+                x.movies.size.toLong(), x.series.size.toLong(), x.channels.size.toLong(),
+                x.movies.sumOf { it.id.toLong() }, x.series.sumOf { it.id.toLong() + it.lastModified }, x.channels.sumOf { it.id.toLong() },
+                (x.liveCategories.size + x.vodCategories.size + x.seriesCategories.size).toLong(),
+            )
+            val changed = withContext(Dispatchers.Default) { print(d) != print(old) }
+            if (changed) {
+                applyCatalog(d)
+                buildIndexes()
+            }
+            catalogSavedAt = d.savedAt
+            withContext(Dispatchers.IO) { snap.write(d) }
+            return null
+        } finally {
+            catalogRefreshing = false
         }
-        if (System.currentTimeMillis() - saved.savedAt < XtreamClient.CATALOG_TTL) return
-        val d = try { loadCatalog(c, false) } catch (e: Exception) { return }
-        if (client !== c) return
-        if (d.movies.isEmpty() && d.series.isEmpty() && d.channels.isEmpty()) return
-        fun print(x: com.nova.tv.data.CatalogSnapshot.Data): List<Long> = listOf(
-            x.movies.size.toLong(), x.series.size.toLong(), x.channels.size.toLong(),
-            x.movies.sumOf { it.id.toLong() }, x.series.sumOf { it.id.toLong() + it.lastModified }, x.channels.sumOf { it.id.toLong() },
-            (x.liveCategories.size + x.vodCategories.size + x.seriesCategories.size).toLong(),
-        )
-        val changed = withContext(Dispatchers.Default) { print(d) != print(saved) }
-        if (changed) {
-            applyCatalog(d)
-            buildIndexes()
-        }
-        withContext(Dispatchers.IO) { snap.write(d) }
     }
 
     private suspend fun buildIndexes() = withContext(Dispatchers.Default) {

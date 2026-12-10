@@ -209,6 +209,43 @@ private fun PlaylistsSection(vm: AppViewModel) {
         }
     }
     NovaButton("Ajouter un profil", onClick = { vm.navigate(Route.Login) }, primary = true)
+
+    // Mise à jour du catalogue (films, séries, chaînes)
+    val context = LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val isM3u = vm.account?.type == "m3u"
+    Spacer(Modifier.height(8.dp))
+    Text("Catalogue", style = Type.H3)
+    Text(
+        when {
+            isM3u -> "Playlist M3U : mise à jour toutes les 6 h au lancement, ou « Recharger » dans le menu du profil (appui long)."
+            vm.catalogRefreshing -> "Mise à jour en cours, vous pouvez continuer à regarder…"
+            vm.catalogSavedAt > 0 -> "Films, séries et chaînes mis à jour ${agoText(vm.catalogSavedAt)}. Mise à jour automatique toutes les 6 h."
+            else -> "Mise à jour automatique toutes les 6 h."
+        },
+        style = Type.Small, color = Nova.Muted,
+    )
+    if (!isM3u) {
+        NovaButton(
+            if (vm.catalogRefreshing) "Mise à jour…" else "Mettre à jour le catalogue",
+            onClick = {
+                if (!vm.catalogRefreshing) scope.launch {
+                    val err = vm.refreshCatalog()
+                    Toast.makeText(context, err ?: "Catalogue à jour.", Toast.LENGTH_LONG).show()
+                }
+            },
+        )
+    }
+}
+
+private fun agoText(t: Long): String {
+    val min = ((System.currentTimeMillis() - t) / 60000).coerceAtLeast(0)
+    return when {
+        min < 1 -> "à l'instant"
+        min < 60 -> "il y a $min min"
+        min < 24 * 60 -> "il y a ${min / 60} h"
+        else -> "il y a ${min / (24 * 60)} jour${if (min >= 48 * 60) "s" else ""}"
+    }
 }
 
 @Composable

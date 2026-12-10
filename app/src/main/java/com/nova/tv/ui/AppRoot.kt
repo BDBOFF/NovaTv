@@ -112,7 +112,10 @@ fun AppRoot(vm: AppViewModel) {
             androidx.compose.runtime.DisposableEffect(lifecycle) {
                 val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
                     when (e) {
-                        androidx.lifecycle.Lifecycle.Event.ON_START -> vm.sync.onForeground()
+                        androidx.lifecycle.Lifecycle.Event.ON_START -> {
+                            vm.sync.onForeground()
+                            vm.refreshCatalogIfStale()
+                        }
                         androidx.lifecycle.Lifecycle.Event.ON_STOP -> vm.sync.onBackground()
                         else -> {}
                     }

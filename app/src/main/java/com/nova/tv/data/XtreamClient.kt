@@ -49,6 +49,9 @@ class XtreamClient(override val account: Account, cacheRoot: File) : Source {
 
     override var timezone: String? = null
 
+    /** Passe à true si un téléchargement a échoué et qu'un ancien fichier du cache a servi à la place. */
+    @Volatile var usedStaleCache = false
+
     private val vodInfoCache = HashMap<Int, XtVodInfo>()
     private val seriesInfoCache = HashMap<Int, XtSeriesInfo>()
 
@@ -85,7 +88,10 @@ class XtreamClient(override val account: Account, cacheRoot: File) : Source {
                 runCatching { f.writeText(body) }
                 el
             } catch (e: Exception) {
-                if (f.exists()) parse(f.readText()) else throw e
+                if (f.exists()) {
+                    usedStaleCache = true
+                    parse(f.readText())
+                } else throw e
             }
         }
 

@@ -119,6 +119,7 @@ Mises en place le 26/11/2026, elles s'appliquent à chaque session sur ce dépô
 - **Nom coupé sur l'écran de démarrage du téléphone** → texte sur une seule ligne, plus petit en mode compact.
 - **Recherche lente (~15 s) et navigation saccadée** → index de recherche précalculé, rangées calculées hors du fil principal et mises en cache, changement d'onglet temporisé (320 ms), images en rgb565.
 - **Démarrage d'environ 1 minute** → copie binaire du catalogue + rafraîchissement en arrière-plan + `Titles.normalize` sans regex. Le premier lancement après une installation reste lent une fois (création de la copie). Les playlists M3U ne profitent pas encore de l'accélération.
+- **Catalogue jamais mis à jour** (10/12/2026) : 1) la mise à jour ne se lançait qu'au démarrage complet de l'appli, or sur TV l'appli reste en mémoire des jours ; 2) si un gros téléchargement échouait (box lente, délai de 60 s), `XtreamClient.cached()` reprenait l'ancien fichier sans rien dire et la date du catalogue avançait quand même → ancien catalogue « frais » pour toujours. Corrigé : `refreshCatalogIfStale()` au retour au premier plan (`ON_START`), `usedStaleCache` signale un repli sur l'ancien fichier, et la date n'avance que si tout a été téléchargé (sinon nouvel essai). Réglages > Playlists affiche la date du catalogue et un bouton « Mettre à jour le catalogue ».
 - **Erreur HTTP 512 sur le téléphone au travail** : blocage du fournisseur ou du réseau, pas un bug de l'appli.
 
 ## Ce qui reste à faire
