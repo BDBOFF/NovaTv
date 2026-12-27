@@ -142,14 +142,66 @@ final class AppModel: ObservableObject {
     }
 
     func resume(_ record: PlaybackRecord) {
+        Task { await resumeResolved(record) }
+    }
+
+    private func resumeResolved(_ record: PlaybackRecord) async {
         guard let client else { return }
         let url: URL?
-        if record.kind == "movie" { url = client.movieURL(record.mediaId, ext: record.ext) }
-        else { url = client.episodeURL(Episode(id: record.mediaId, season: 0, number: 0, title: record.subtitle, ext: record.ext)) }
+        var resolvedTitle = record.title
+        var resolvedSubtitle = record.subtitle
+        var resolvedImage = record.imageURL
+        var resolvedExt = record.ext
+        if record.kind == "movie" {
+            await load(.movie)
+            guard self.client === client,
+                  let movie = libraries[.movie]?.entries.first(where: { $0.id == record.mediaId }) else { return }
+            resolvedTitle = movie.title
+            resolvedImage = movie.image?.absoluteString ?? resolvedImage
+            if resolvedExt.isEmpty { resolvedExt = movie.ext }
+            url = client.movieURL(record.mediaId, ext: resolvedExt)
+        } else if record.kind == "episode" {
+            await load(.series)
+            guard self.client === client,
+                  let series = libraries[.series]?.entries.first(where: { $0.id == record.seriesId }),
+                  let episodeList = try? await client.episodes(series: record.seriesId),
+                  let episode = episodeList.first(where: { $0.id == record.mediaId }) else { return }
+            resolvedTitle = series.title
+            resolvedImage = series.image?.absoluteString ?? resolvedImage
+            resolvedSubtitle = "S\(episode.season) E\(episode.number) · \(episode.title)"
+            resolvedExt = episode.ext
+            url = client.episodeURL(episode)
+        } else { return }
         guard let url else { return }
-        let request = PlayRequest(title: record.title, url: url, isLive: false, kind: record.kind,
-            mediaId: record.mediaId, seriesId: record.seriesId, subtitle: record.subtitle, imageURL: record.imageURL, ext: record.ext)
+        let request = PlayRequest(title: resolvedTitle, url: url, isLive: false, kind: record.kind,
+            mediaId: record.mediaId, seriesId: record.seriesId, subtitle: resolvedSubtitle, imageURL: resolvedImage, ext: resolvedExt)
         play(request)
+    }
+
+    /// Fusion locale par date : une position Android plus ancienne ne remplace jamais l’iPhone.
+    func syncRemoteHistory() async {
+        guard let client else { return }
+        let account = client.account
+        let syncID = FirebaseResumeSync.syncID(for: account)
+        let remote = await FirebaseResumeSync.fetch(account: account)
+        guard self.client === client, FirebaseResumeSync.syncID(for: client.account) == syncID else { return }
+        var newest = Dictionary(playbackRecords.filter { $0.accountKey == accountKey }.map { ($0.id, $0) }, uniquingKeysWith: { first, second in
+            first.updatedAt >= second.updatedAt ? first : second
+        })
+        for item in remote {
+            let record = PlaybackRecord(
+                accountKey: accountKey, kind: item.kind, mediaId: item.id, seriesId: item.seriesId ?? 0,
+                title: item.title, subtitle: item.subtitle ?? "", imageURL: item.image,
+                ext: item.ext ?? "", position: Double(item.position) / 1000.0,
+                duration: Double(item.duration) / 1000.0,
+                updatedAt: Date(timeIntervalSince1970: Double(item.updatedAt) / 1000.0)
+            )
+            if let local = newest[record.id], local.updatedAt >= record.updatedAt { continue }
+            newest[record.id] = record
+        }
+        let otherAccounts = playbackRecords.filter { $0.accountKey != accountKey }
+        playbackRecords = (otherAccounts + newest.values).sorted { $0.updatedAt > $1.updatedAt }.prefix(300).map { $0 }
+        if let data = try? JSONEncoder().encode(playbackRecords) { UserDefaults.standard.set(data, forKey: historyKey) }
     }
 
     func connect(_ account: Account) async {
@@ -161,6 +213,7 @@ final class AppModel: ObservableObject {
             try await candidate.login()
             AccountStore.save(account)
             client = candidate
+            await syncRemoteHistory()
         } catch {
             loginError = error.localizedDescription
         }

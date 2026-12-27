@@ -10,6 +10,7 @@ enum Nova {
 @main
 struct SamothTVApp: App {
     @StateObject private var model = AppModel()
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
         WindowGroup {
@@ -31,6 +32,10 @@ struct SamothTVApp: App {
                 }
             }
             .environmentObject(model)
+            .onChange(of: scenePhase) { phase in
+                if phase == .active { Task { await model.syncRemoteHistory() } }
+            }
+            .task { await model.syncRemoteHistory() }
         }
     }
 
