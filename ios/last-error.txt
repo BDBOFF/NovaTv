@@ -1,0 +1,42 @@
+[!] Please close any current Xcode sessions and use `SamothTV.xcworkspace` for this project from now on.
+---
+GenerateDSYMFile /Users/runner/work/NovaTv/NovaTv/ios/build/Build/Products/Release-iphoneos/SamothTV.app.dSYM /Users/runner/work/NovaTv/NovaTv/ios/build/Build/Products/Release-iphoneos/SamothTV.app/SamothTV (in target 'SamothTV' from project 'SamothTV')
+    cd /Users/runner/work/NovaTv/NovaTv/ios
+    /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/dsymutil /Users/runner/work/NovaTv/NovaTv/ios/build/Build/Products/Release-iphoneos/SamothTV.app/SamothTV -o /Users/runner/work/NovaTv/NovaTv/ios/build/Build/Products/Release-iphoneos/SamothTV.app.dSYM
+
+ExtractAppIntentsMetadata (in target 'SamothTV' from project 'SamothTV')
+    cd /Users/runner/work/NovaTv/NovaTv/ios
+    /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsmetadataprocessor --toolchain-dir /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --module-name SamothTV --sdk-root /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.5.sdk --xcode-version 16F6 --platform-family iOS --deployment-target 16.0 --bundle-identifier com.samoth.tv --output /Users/runner/work/NovaTv/NovaTv/ios/build/Build/Products/Release-iphoneos/SamothTV.app --target-triple arm64-apple-ios16.0 --binary-file /Users/runner/work/NovaTv/NovaTv/ios/build/Build/Products/Release-iphoneos/SamothTV.app/SamothTV --dependency-file /Users/runner/work/NovaTv/NovaTv/ios/build/Build/Intermediates.noindex/SamothTV.build/Release-iphoneos/SamothTV.build/Objects-normal/arm64/SamothTV_dependency_info.dat --stringsdata-file /Users/runner/work/NovaTv/NovaTv/ios/build/Build/Intermediates.noindex/SamothTV.build/Release-iphoneos/SamothTV.build/Objects-normal/arm64/ExtractedAppShortcutsMetadata.stringsdata --source-file-list /Users/runner/work/NovaTv/NovaTv/ios/build/Build/Intermediates.noindex/SamothTV.build/Release-iphoneos/SamothTV.build/Objects-normal/arm64/SamothTV.SwiftFileList --metadata-file-list /Users/runner/work/NovaTv/NovaTv/ios/build/Build/Intermediates.noindex/SamothTV.build/Release-iphoneos/SamothTV.build/SamothTV.DependencyMetadataFileList --static-metadata-file-list /Users/runner/work/NovaTv/NovaTv/ios/build/Build/Intermediates.noindex/SamothTV.build/Release-iphoneos/SamothTV.build/SamothTV.DependencyStaticMetadataFileList --swift-const-vals-list /Users/runner/work/NovaTv/NovaTv/ios/build/Build/Intermediates.noindex/SamothTV.build/Release-iphoneos/SamothTV.build/Objects-normal/arm64/SamothTV.SwiftConstValuesFileList --compile-time-extraction --deployment-aware-processing --validate-assistant-intents --no-app-shortcuts-localization
+2026-12-27 17:46:24.782 appintentsmetadataprocessor[2588:11671] Starting appintentsmetadataprocessor export
+2026-12-27 17:46:24.789 appintentsmetadataprocessor[2588:11671] warning: Metadata extraction skipped. No AppIntents.framework dependency found.
+
+CopySwiftLibs /Users/runner/work/NovaTv/NovaTv/ios/build/Build/Products/Release-iphoneos/SamothTV.app (in target 'SamothTV' from project 'SamothTV')
+    cd /Users/runner/work/NovaTv/NovaTv/ios
+    builtin-swiftStdLibTool --copy --verbose --scan-executable /Users/runner/work/NovaTv/NovaTv/ios/build/Build/Products/Release-iphoneos/SamothTV.app/SamothTV --scan-folder /Users/runner/work/NovaTv/NovaTv/ios/build/Build/Products/Release-iphoneos/SamothTV.app/Frameworks --scan-folder /Users/runner/work/NovaTv/NovaTv/ios/build/Build/Products/Release-iphoneos/SamothTV.app/PlugIns --scan-folder /Users/runner/work/NovaTv/NovaTv/ios/build/Build/Products/Release-iphoneos/SamothTV.app/SystemExtensions --scan-folder /Users/runner/work/NovaTv/NovaTv/ios/build/Build/Products/Release-iphoneos/SamothTV.app/Extensions --scan-folder /Users/runner/work/NovaTv/NovaTv/ios/build/Build/Products/Release-iphoneos/Pods_SamothTV.framework --platform iphoneos --toolchain /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --destination /Users/runner/work/NovaTv/NovaTv/ios/build/Build/Products/Release-iphoneos/SamothTV.app/Frameworks --strip-bitcode --strip-bitcode-tool /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/bitcode_strip --emit-dependency-info /Users/runner/work/NovaTv/NovaTv/ios/build/Build/Intermediates.noindex/SamothTV.build/Release-iphoneos/SamothTV.build/SwiftStdLibToolInputDependencies.dep --filter-for-swift-os
+Ignoring --strip-bitcode because --sign was not passed
+
+AppIntentsSSUTraining (in target 'SamothTV' from project 'SamothTV')
+    cd /Users/runner/work/NovaTv/NovaTv/ios
+    /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsnltrainingprocessor --infoplist-path /Users/runner/work/NovaTv/NovaTv/ios/build/Build/Products/Release-iphoneos/SamothTV.app/Info.plist --temp-dir-path /Users/runner/work/NovaTv/NovaTv/ios/build/Build/Intermediates.noindex/SamothTV.build/Release-iphoneos/SamothTV.build/ssu --bundle-id com.samoth.tv --product-path /Users/runner/work/NovaTv/NovaTv/ios/build/Build/Products/Release-iphoneos/SamothTV.app --extracted-metadata-path /Users/runner/work/NovaTv/NovaTv/ios/build/Build/Products/Release-iphoneos/SamothTV.app/Metadata.appintents --metadata-file-list /Users/runner/work/NovaTv/NovaTv/ios/build/Build/Intermediates.noindex/SamothTV.build/Release-iphoneos/SamothTV.build/SamothTV.DependencyMetadataFileList --archive-ssu-assets
+2026-12-27 17:46:24.832 appintentsnltrainingprocessor[2589:11673] Parsing options for appintentsnltrainingprocessor
+2026-12-27 17:46:24.833 appintentsnltrainingprocessor[2589:11673] No AppShortcuts found - Skipping.
+
+RegisterExecutionPolicyException /Users/runner/work/NovaTv/NovaTv/ios/build/Build/Products/Release-iphoneos/SamothTV.app (in target 'SamothTV' from project 'SamothTV')
+    cd /Users/runner/work/NovaTv/NovaTv/ios
+    builtin-RegisterExecutionPolicyException /Users/runner/work/NovaTv/NovaTv/ios/build/Build/Products/Release-iphoneos/SamothTV.app
+
+Validate /Users/runner/work/NovaTv/NovaTv/ios/build/Build/Products/Release-iphoneos/SamothTV.app (in target 'SamothTV' from project 'SamothTV')
+    cd /Users/runner/work/NovaTv/NovaTv/ios
+    builtin-validationUtility /Users/runner/work/NovaTv/NovaTv/ios/build/Build/Products/Release-iphoneos/SamothTV.app -infoplist-subpath Info.plist
+warning: All interface orientations must be supported unless the app requires full screen. (in target 'SamothTV' from project 'SamothTV')
+
+Touch /Users/runner/work/NovaTv/NovaTv/ios/build/Build/Products/Release-iphoneos/SamothTV.app (in target 'SamothTV' from project 'SamothTV')
+    cd /Users/runner/work/NovaTv/NovaTv/ios
+    /usr/bin/touch -c /Users/runner/work/NovaTv/NovaTv/ios/build/Build/Products/Release-iphoneos/SamothTV.app
+
+/Users/runner/work/NovaTv/NovaTv/ios/Pods/Pods.xcodeproj: warning: The iOS deployment target 'IPHONEOS_DEPLOYMENT_TARGET' is set to 9.0, but the range of supported deployment target versions is 12.0 to 18.5.99. (in target 'MobileVLCKit' from project 'Pods')
+note: Disabling previews because SWIFT_VERSION is set and SWIFT_OPTIMIZATION_LEVEL=-O, expected -Onone (in target 'MobileVLCKit' from project 'Pods')
+note: Disabling previews because SWIFT_VERSION is set and SWIFT_OPTIMIZATION_LEVEL=-O, expected -Onone (in target 'SamothTV' from project 'SamothTV')
+note: Disabling previews because SWIFT_VERSION is set and SWIFT_OPTIMIZATION_LEVEL=-O, expected -Onone (in target 'Pods-SamothTV' from project 'Pods')
+** BUILD SUCCEEDED **
+
