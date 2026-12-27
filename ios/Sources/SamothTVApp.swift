@@ -16,19 +16,30 @@ struct SamothTVApp: App {
             Group {
                 if model.client == nil { LoginView() } else { MainView() }
             }
-            .environmentObject(model)
             .tint(Nova.accent)
             .preferredColorScheme(.dark)
-            .fullScreenCover(item: $model.playing) { PlayerView(request: $0) }
+            // Le lecteur a besoin d'AppModel pour enregistrer la position : sans lui, l'appli plante.
+            .fullScreenCover(item: $model.playing) { PlayerView(request: $0).environmentObject(model) }
             .alert("Reprendre la lecture ?", isPresented: Binding(get: { model.resumeChoice != nil }, set: { if !$0 { model.resumeChoice = nil } })) {
-                Button("Recommencer") { model.answerResume(false) }
-                Button("Reprendre") { model.answerResume(true) }
+                // Choix gardé ici : la fermeture de l'alerte peut vider resumeChoice avant l'action du bouton.
+                let choice = model.resumeChoice
+                Button("Recommencer") { start(choice?.request, at: 0) }
+                Button("Reprendre") { start(choice?.request, at: choice?.record.position ?? 0) }
             } message: {
                 if let choice = model.resumeChoice {
                     Text("\(choice.request.title) · \(clockText(choice.record.position)) lus")
                 }
             }
+            .environmentObject(model)
         }
+    }
+
+    @MainActor
+    private func start(_ request: PlayRequest?, at position: Double) {
+        guard var request else { return }
+        model.resumeChoice = nil
+        request.startPosition = position
+        model.playing = request
     }
 }
 
@@ -385,4 +396,3 @@ private func clockText(_ value: Double) -> String {
     let seconds = max(0, Int(value))
     return seconds >= 3600 ? String(format: "%d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60) : String(format: "%d:%02d", seconds / 60, seconds % 60)
 }
-
