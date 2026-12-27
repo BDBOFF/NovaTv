@@ -21,7 +21,7 @@ jobs:
         working-directory: ios
         run: |
           set -o pipefail
-          (brew install xcodegen && xcodegen generate && pod install --repo-update) 2>&1 | tee build.log
+          (swift make-icon.swift ../app/src/main/res/mipmap-xhdpi/ic_launcher.png Sources/Assets.xcassets/AppIcon.appiconset/icon.png && brew install xcodegen && xcodegen generate && pod install --repo-update) 2>&1 | tee build.log
 
       - name: Compiler sans signature
         working-directory: ios
