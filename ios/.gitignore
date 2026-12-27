@@ -1,0 +1,8 @@
+*.xcodeproj
+*.xcworkspace
+Pods/
+build/
+Payload/
+*.ipa
+build.log
+Info.plist

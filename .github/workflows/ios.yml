@@ -1,0 +1,56 @@
+name: Build iPhone
+
+on:
+  push:
+    branches: [iphone]
+    paths:
+      - 'ios/**'
+      - '.github/workflows/ios.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  ios:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Préparer le projet
+        working-directory: ios
+        run: |
+          set -o pipefail
+          (brew install xcodegen && xcodegen generate && pod install --repo-update) 2>&1 | tee build.log
+
+      - name: Compiler sans signature
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild -workspace SamothTV.xcworkspace -scheme SamothTV \
+            -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            BUILD_NUMBER=${{ github.run_number }} build 2>&1 | tee -a build.log
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/SamothTV.app Payload/
+          zip -qry SamothTV.ipa Payload
+
+      # Pré-version : ne remplace jamais la dernière version Android
+      - name: Publier la bêta iPhone
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "iphone-${{ github.run_number }}" ios/SamothTV.ipa \
+            --target "${{ github.sha }}" --prerelease --latest=false \
+            --title "SamothTV iPhone · bêta ${{ github.run_number }}" \
+            --notes "Bêta iPhone non signée, à installer avec Sideloadly."
+
+      - name: Noter l'erreur
+        if: failure()
+        run: |
+          { grep -E 'error:|Error|\[!\]' ios/build.log | sort -u | head -60; echo '---'; tail -40 ios/build.log; } > ios/last-error.txt || true
+          git config user.name BDBOFF
+          git config user.email 127123182+BDBOFF@users.noreply.github.com
+          git add -f ios/last-error.txt
+          git commit -m "Erreur de fabrication iPhone"
+          git push

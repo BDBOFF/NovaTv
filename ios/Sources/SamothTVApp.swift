@@ -1,0 +1,237 @@
+import SwiftUI
+
+enum Nova {
+    static let bg = Color(red: 7 / 255, green: 7 / 255, blue: 10 / 255)
+    static let surface = Color(red: 20 / 255, green: 20 / 255, blue: 27 / 255)
+    static let accent = Color(red: 209 / 255, green: 10 / 255, blue: 32 / 255)
+    static let muted = Color(red: 163 / 255, green: 163 / 255, blue: 178 / 255)
+}
+
+@main
+struct SamothTVApp: App {
+    @StateObject private var model = AppModel()
+
+    var body: some Scene {
+        WindowGroup {
+            Group {
+                if model.client == nil { LoginView() } else { MainView() }
+            }
+            .environmentObject(model)
+            .tint(Nova.accent)
+            .preferredColorScheme(.dark)
+            .fullScreenCover(item: $model.playing) { PlayerView(request: $0) }
+        }
+    }
+}
+
+struct LoginView: View {
+    @EnvironmentObject var model: AppModel
+    @State private var server = ""
+    @State private var username = ""
+    @State private var password = ""
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 16) {
+                Text("S-TV").font(.system(size: 54, weight: .black)).foregroundColor(Nova.accent)
+                Text("SamothTV").font(.title2.bold())
+                field { TextField("Serveur (http://…)", text: $server).keyboardType(.URL) }
+                field { TextField("Nom d'utilisateur", text: $username) }
+                field { SecureField("Mot de passe", text: $password) }
+                if let error = model.loginError {
+                    Text(error).font(.footnote).foregroundColor(.orange)
+                }
+                Button {
+                    let account = Account(
+                        server: server,
+                        username: username.trimmingCharacters(in: .whitespaces),
+                        password: password.trimmingCharacters(in: .whitespaces)
+                    )
+                    Task { await model.connect(account) }
+                } label: {
+                    Group {
+                        if model.connecting { ProgressView() } else { Text("Se connecter").bold() }
+                    }
+                    .frame(maxWidth: .infinity).padding(.vertical, 8)
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(model.connecting || server.isEmpty || username.isEmpty || password.isEmpty)
+            }
+            .padding(24).padding(.top, 50)
+        }
+        .background(Nova.bg.ignoresSafeArea())
+    }
+
+    private func field<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        content()
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+            .padding(14)
+            .background(Nova.surface)
+            .clipShape(RoundedRectangle(cornerRadius: 10))
+    }
+}
+
+struct MainView: View {
+    var body: some View {
+        TabView {
+            CatalogView(kind: .live, title: "TV Direct").tabItem { Label("TV Direct", systemImage: "tv") }
+            CatalogView(kind: .movie, title: "Films").tabItem { Label("Films", systemImage: "film") }
+            CatalogView(kind: .series, title: "Séries").tabItem { Label("Séries", systemImage: "rectangle.stack") }
+        }
+    }
+}
+
+struct CatalogView: View {
+    @EnvironmentObject var model: AppModel
+    let kind: MediaKind
+    let title: String
+    @State private var category = ""
+    @State private var search = ""
+
+    private var results: [MediaEntry] {
+        (model.libraries[kind]?.entries ?? []).filter { e in
+            (category.isEmpty || e.categoryId == category) &&
+            (search.isEmpty || e.title.localizedStandardContains(search))
+        }
+    }
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if let library = model.libraries[kind] {
+                    ScrollView {
+                        Picker("Catégorie", selection: $category) {
+                            Text("Toutes les catégories").tag("")
+                            ForEach(library.categories) { Text($0.name).tag($0.id) }
+                        }
+                        .pickerStyle(.menu)
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 105), spacing: 12)], spacing: 16) {
+                            ForEach(results) { entry in tile(entry) }
+                        }
+                        .padding(.horizontal, 16)
+                    }
+                    .refreshable { await model.load(kind, force: true) }
+                } else if let error = model.errors[kind] {
+                    VStack(spacing: 14) {
+                        Text(error).multilineTextAlignment(.center)
+                        Button("Réessayer") { Task { await model.load(kind) } }.buttonStyle(.borderedProminent)
+                    }
+                    .padding()
+                } else {
+                    ProgressView("Chargement…")
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Nova.bg.ignoresSafeArea())
+            .navigationTitle(title)
+            .searchable(text: $search, prompt: "Rechercher")
+            .toolbar {
+                Menu {
+                    Button("Se déconnecter", role: .destructive) { model.logout() }
+                } label: { Image(systemName: "person.circle") }
+            }
+        }
+        .task { await model.load(kind) }
+    }
+
+    @ViewBuilder private func tile(_ entry: MediaEntry) -> some View {
+        if kind == .live {
+            Button { model.play(entry.title, model.client?.liveURL(entry.id), live: true) } label: { TileView(entry: entry) }
+                .buttonStyle(.plain)
+        } else {
+            NavigationLink { DetailView(entry: entry) } label: { TileView(entry: entry) }
+                .buttonStyle(.plain)
+        }
+    }
+}
+
+struct TileView: View {
+    let entry: MediaEntry
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ZStack {
+                Nova.surface
+                AsyncImage(url: entry.image) { image in
+                    image.resizable().scaledToFit()
+                } placeholder: {
+                    Image(systemName: entry.kind == .live ? "tv" : "film").foregroundColor(Nova.muted)
+                }
+                .padding(entry.kind == .live ? 12 : 0)
+            }
+            .aspectRatio(entry.kind == .live ? 1.4 : 0.667, contentMode: .fit)
+            .clipShape(RoundedRectangle(cornerRadius: 10))
+            Text(entry.title).font(.caption).lineLimit(2, reservesSpace: true)
+        }
+    }
+}
+
+struct DetailView: View {
+    @EnvironmentObject var model: AppModel
+    let entry: MediaEntry
+    @State private var plot: String?
+    @State private var episodes: [Episode] = []
+    @State private var season = 1
+    @State private var loading = true
+    @State private var error: String?
+
+    private var seasons: [Int] { Array(Set(episodes.map(\.season))).sorted() }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                AsyncImage(url: entry.image) { $0.resizable().scaledToFit() } placeholder: { Nova.surface }
+                    .frame(maxWidth: .infinity).frame(height: 300)
+                Text(entry.title).font(.title.bold())
+                if entry.kind == .movie {
+                    Button { model.play(entry.title, model.client?.movieURL(entry.id, ext: entry.ext)) } label: {
+                        Label("Lire", systemImage: "play.fill").frame(maxWidth: .infinity).padding(.vertical, 6)
+                    }
+                    .buttonStyle(.borderedProminent)
+                }
+                if let text = plot ?? entry.plot { Text(text).foregroundColor(Nova.muted) }
+                if loading { ProgressView().frame(maxWidth: .infinity) }
+                if let error { Text(error).foregroundColor(.orange) }
+                if !episodes.isEmpty {
+                    Picker("Saison", selection: $season) {
+                        ForEach(seasons, id: \.self) { Text("Saison \($0)").tag($0) }
+                    }
+                    ForEach(episodes.filter { $0.season == season }) { episode in
+                        Button {
+                            model.play("\(entry.title) · S\(episode.season) E\(episode.number)", model.client?.episodeURL(episode))
+                        } label: {
+                            HStack {
+                                Image(systemName: "play.circle.fill").foregroundColor(Nova.accent)
+                                Text("\(episode.number). \(episode.title)").multilineTextAlignment(.leading)
+                                Spacer()
+                            }
+                            .padding(12).background(Nova.surface).clipShape(RoundedRectangle(cornerRadius: 10))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+            .padding(16)
+        }
+        .background(Nova.bg.ignoresSafeArea())
+        .navigationBarTitleDisplayMode(.inline)
+        .task { await load() }
+    }
+
+    private func load() async {
+        guard loading, let client = model.client else { return }
+        defer { loading = false }
+        do {
+            if entry.kind == .series {
+                episodes = try await client.episodes(series: entry.id)
+                season = seasons.first ?? 1
+                if episodes.isEmpty { error = "Aucun épisode disponible." }
+            } else {
+                plot = try? await client.plot(movie: entry.id)
+            }
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+}
