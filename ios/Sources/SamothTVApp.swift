@@ -75,9 +75,124 @@ struct LoginView: View {
 struct MainView: View {
     var body: some View {
         TabView {
+            HomeView().tabItem { Label("Accueil", systemImage: "house.fill") }
             CatalogView(kind: .live, title: "TV Direct").tabItem { Label("TV Direct", systemImage: "tv") }
             CatalogView(kind: .movie, title: "Films").tabItem { Label("Films", systemImage: "film") }
             CatalogView(kind: .series, title: "Séries").tabItem { Label("Séries", systemImage: "rectangle.stack") }
+        }
+    }
+}
+
+struct HomeView: View {
+    @EnvironmentObject var model: AppModel
+
+    private var recentMovies: [MediaEntry] {
+        Array((model.libraries[.movie]?.entries ?? []).sorted { $0.added > $1.added }.prefix(12))
+    }
+
+    private var recentSeries: [MediaEntry] {
+        Array((model.libraries[.series]?.entries ?? []).sorted { $0.added > $1.added }.prefix(12))
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 28) {
+                    HStack(spacing: 12) {
+                        Text("S-TV")
+                            .font(.system(size: 32, weight: .black, design: .rounded))
+                            .foregroundColor(Nova.accent)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("SAMOTH TV").font(.title2.weight(.black))
+                            Text("Votre divertissement, tout simplement")
+                                .font(.caption).foregroundColor(Nova.muted)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .padding(18)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(LinearGradient(colors: [Nova.accent.opacity(0.24), Nova.surface], startPoint: .leading, endPoint: .trailing))
+                    .clipShape(RoundedRectangle(cornerRadius: 16))
+
+                    recentRow(title: "Films récemment ajoutés", kind: .movie, entries: recentMovies)
+                    recentRow(title: "Séries récemment mises à jour", kind: .series, entries: recentSeries)
+                }
+                .padding(16)
+            }
+            .background(Nova.bg.ignoresSafeArea())
+            .navigationTitle("Accueil")
+            .toolbar {
+                Menu {
+                    Button("Se déconnecter", role: .destructive) { model.logout() }
+                } label: { Image(systemName: "person.circle") }
+            }
+        }
+        .task {
+            await model.load(.movie)
+            await model.load(.series)
+        }
+    }
+
+    @ViewBuilder
+    private func recentRow(title: String, kind: MediaKind, entries: [MediaEntry]) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text(title).font(.headline)
+                Spacer()
+                NavigationLink(kind == .movie ? "Tout voir" : "Tout voir") {
+                    CatalogView(kind: kind, title: kind == .movie ? "Films" : "Séries")
+                }
+                .font(.caption.weight(.semibold))
+                .foregroundColor(Nova.accent)
+            }
+
+            if model.libraries[kind] != nil {
+                if entries.isEmpty {
+                    Text("Aucun contenu disponible.").font(.caption).foregroundColor(Nova.muted)
+                } else {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(alignment: .top, spacing: 12) {
+                            ForEach(entries) { entry in
+                                NavigationLink { DetailView(entry: entry) } label: { HomePosterView(entry: entry) }
+                                    .buttonStyle(.plain)
+                            }
+                        }
+                        .padding(.vertical, 2)
+                    }
+                }
+            } else if let error = model.errors[kind] {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(error).font(.caption).foregroundColor(.orange)
+                    Button("Réessayer") { Task { await model.load(kind, force: true) } }
+                        .font(.caption.weight(.semibold))
+                }
+            } else {
+                ProgressView("Chargement…").font(.caption).tint(Nova.accent)
+            }
+        }
+    }
+}
+
+private struct HomePosterView: View {
+    let entry: MediaEntry
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 10).fill(Nova.surface)
+                AsyncImage(url: entry.image) { image in
+                    image.resizable().scaledToFill()
+                } placeholder: {
+                    Image(systemName: entry.kind == .movie ? "film" : "rectangle.stack")
+                        .font(.title2).foregroundColor(Nova.muted)
+                }
+            }
+            .frame(width: 116, height: 174)
+            .clipped()
+            .clipShape(RoundedRectangle(cornerRadius: 10))
+            Text(entry.title)
+                .font(.caption).lineLimit(2).foregroundColor(.white)
+                .frame(width: 116, alignment: .leading)
         }
     }
 }
