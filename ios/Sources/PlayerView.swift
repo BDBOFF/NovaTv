@@ -18,6 +18,8 @@ final class PlayerModel: ObservableObject {
     @Published var subtitles: [Track] = []
     var seeking = false
     private var timer: Timer?
+    var onProgress: ((Double, Double) -> Void)?
+    private var backgroundObserver: NSObjectProtocol?
 
     func start(_ url: URL) {
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
@@ -31,6 +33,9 @@ final class PlayerModel: ObservableObject {
         player.media = media
         player.play()
         timer?.invalidate()
+        lastProgressSave = Date()
+        if let backgroundObserver { NotificationCenter.default.removeObserver(backgroundObserver) }
+        backgroundObserver = NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in self?.saveCurrent(force: true) }
         timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in self?.tick() }
     }
 
@@ -41,6 +46,7 @@ final class PlayerModel: ObservableObject {
         if now > 0 { started = true }
         if !seeking { seconds = max(0, now) }
         duration = max(0, Double(player.media?.length.intValue ?? 0) / 1000)
+        saveCurrent(force: false)
         audio = tracks(player.audioTrackNames, player.audioTrackIndexes)
         subtitles = tracks(player.videoSubTitlesNames, player.videoSubTitlesIndexes)
     }
@@ -60,7 +66,18 @@ final class PlayerModel: ObservableObject {
         seconds = target
     }
 
+    private var lastProgressSave = Date.distantPast
+
+    private func saveCurrent(force: Bool = false) {
+        let now = Date()
+        guard force || now.timeIntervalSince(lastProgressSave) >= 15 else { return }
+        lastProgressSave = now
+        onProgress?(max(0, Double(player.time.intValue) / 1000), max(0, Double(player.media?.length.intValue ?? 0) / 1000))
+    }
+
     func stop() {
+        saveCurrent(force: true)
+        if let backgroundObserver { NotificationCenter.default.removeObserver(backgroundObserver); self.backgroundObserver = nil }
         timer?.invalidate()
         timer = nil
         player.stop()
@@ -85,6 +102,7 @@ struct VideoSurface: UIViewRepresentable {
 struct PlayerView: View {
     let request: PlayRequest
     @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var appModel: AppModel
     @StateObject private var model = PlayerModel()
     @State private var controls = true
 
@@ -105,7 +123,13 @@ struct PlayerView: View {
         }
         .foregroundColor(.white)
         .statusBarHidden(!controls)
-        .onAppear { model.start(request.url) }
+        .onAppear {
+            model.onProgress = { position, duration in appModel.saveProgress(request, position: position, duration: duration) }
+            model.start(request.url)
+            if request.startPosition > 0 {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { model.seek(to: request.startPosition) }
+            }
+        }
         .onDisappear { model.stop() }
     }
 

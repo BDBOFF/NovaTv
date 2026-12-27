@@ -20,6 +20,14 @@ struct SamothTVApp: App {
             .tint(Nova.accent)
             .preferredColorScheme(.dark)
             .fullScreenCover(item: $model.playing) { PlayerView(request: $0) }
+            .alert("Reprendre la lecture ?", isPresented: Binding(get: { model.resumeChoice != nil }, set: { if !$0 { model.resumeChoice = nil } })) {
+                Button("Recommencer") { model.answerResume(false) }
+                Button("Reprendre") { model.answerResume(true) }
+            } message: {
+                if let choice = model.resumeChoice {
+                    Text("\(choice.request.title) · \(clockText(choice.record.position)) lus")
+                }
+            }
         }
     }
 }
@@ -114,6 +122,28 @@ struct HomeView: View {
                     .background(LinearGradient(colors: [Nova.accent.opacity(0.24), Nova.surface], startPoint: .leading, endPoint: .trailing))
                     .clipShape(RoundedRectangle(cornerRadius: 16))
 
+                    if !model.history().isEmpty {
+                        VStack(alignment: .leading, spacing: 12) {
+                            Text("Reprendre la lecture").font(.headline)
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(alignment: .top, spacing: 12) {
+                                    ForEach(model.history()) { record in
+                                        Button { model.resume(record) } label: {
+                                            VStack(alignment: .leading, spacing: 6) {
+                                                ZStack(alignment: .bottomLeading) {
+                                                    AsyncImage(url: record.imageURL.flatMap(URL.init(string:))) { $0.resizable().scaledToFill() } placeholder: { Nova.surface }
+                                                        .frame(width: 116, height: 174).clipped()
+                                                    ProgressView(value: record.position, total: max(1, record.duration)).tint(Nova.accent).padding(6).background(.black.opacity(0.7))
+                                                }
+                                                Text(record.kind == "episode" ? "\(record.title) · \(record.subtitle)" : record.title)
+                                                    .font(.caption).lineLimit(2).frame(width: 116, alignment: .leading)
+                                            }.foregroundColor(.white)
+                                        }.buttonStyle(.plain)
+                                    }
+                                }
+                            }
+                        }
+                    }
                     recentRow(title: "Films récemment ajoutés", kind: .movie, entries: recentMovies)
                     recentRow(title: "Séries récemment mises à jour", kind: .series, entries: recentSeries)
                 }
@@ -300,7 +330,7 @@ struct DetailView: View {
                     .frame(maxWidth: .infinity).frame(height: 300)
                 Text(entry.title).font(.title.bold())
                 if entry.kind == .movie {
-                    Button { model.play(entry.title, model.client?.movieURL(entry.id, ext: entry.ext)) } label: {
+                    Button { model.play(entry.title, model.client?.movieURL(entry.id, ext: entry.ext), kind: "movie", mediaId: entry.id, imageURL: entry.image?.absoluteString, ext: entry.ext) } label: {
                         Label("Lire", systemImage: "play.fill").frame(maxWidth: .infinity).padding(.vertical, 6)
                     }
                     .buttonStyle(.borderedProminent)
@@ -314,7 +344,7 @@ struct DetailView: View {
                     }
                     ForEach(episodes.filter { $0.season == season }) { episode in
                         Button {
-                            model.play("\(entry.title) · S\(episode.season) E\(episode.number)", model.client?.episodeURL(episode))
+                            model.play(entry.title, model.client?.episodeURL(episode), kind: "episode", mediaId: episode.id, seriesId: entry.id, subtitle: "S\(episode.season) E\(episode.number) · \(episode.title)", imageURL: entry.image?.absoluteString, ext: episode.ext)
                         } label: {
                             HStack {
                                 Image(systemName: "play.circle.fill").foregroundColor(Nova.accent)
@@ -350,3 +380,9 @@ struct DetailView: View {
         }
     }
 }
+
+private func clockText(_ value: Double) -> String {
+    let seconds = max(0, Int(value))
+    return seconds >= 3600 ? String(format: "%d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60) : String(format: "%d:%02d", seconds / 60, seconds % 60)
+}
+
