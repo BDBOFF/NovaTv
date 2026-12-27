@@ -1,4 +1,5 @@
 import Foundation
+import Combine
 import Security
 import CryptoKit
 
@@ -104,12 +105,14 @@ final class AppModel: ObservableObject {
 
     func saveProgress(_ request: PlayRequest, position: Double, duration: Double) {
         guard !request.isLive, duration > 0, !request.kind.isEmpty else { return }
+        // Ignore transient VLC startup/teardown zeros before deciding completion;
+        // otherwise an early 0 can erase the last valid resume point.
+        guard position >= 5 else { return }
         let progress = position / duration
         if progress >= 0.95 {
             clearProgress(for: request)
             return
         }
-        guard position >= 5 else { return }
         store(PlaybackRecord(accountKey: accountKey, kind: request.kind, mediaId: request.mediaId,
             seriesId: request.seriesId, title: request.title, subtitle: request.subtitle,
             imageURL: request.imageURL, ext: request.ext, position: position, duration: duration, updatedAt: Date()))

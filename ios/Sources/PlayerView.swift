@@ -1,6 +1,7 @@
 import AVFoundation
 import MobileVLCKit
 import SwiftUI
+import UIKit
 
 struct Track: Identifiable {
     let id: Int32
@@ -19,7 +20,7 @@ final class PlayerModel: ObservableObject {
     var seeking = false
     private var timer: Timer?
     var onProgress: ((Double, Double) -> Void)?
-    private var backgroundObserver: NSObjectProtocol?
+    private var lifecycleObservers: [NSObjectProtocol] = []
 
     func start(_ url: URL) {
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
@@ -28,24 +29,41 @@ final class PlayerModel: ObservableObject {
         let media = VLCMedia(url: url)
         media.addOption(":http-user-agent=\(XtreamClient.userAgent)")
         media.addOption(":network-caching=1500")
+        isStopping = false
         failed = false
         started = false
+        pendingSeek = nil
         player.media = media
         player.play()
         timer?.invalidate()
         lastProgressSave = Date()
-        if let backgroundObserver { NotificationCenter.default.removeObserver(backgroundObserver) }
-        backgroundObserver = NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in self?.saveCurrent(force: true) }
+        lifecycleObservers.forEach { NotificationCenter.default.removeObserver($0) }
+        lifecycleObservers = [
+            NotificationCenter.default.addObserver(forName: UIApplication.willResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
+                self?.saveCurrent(force: true)
+            },
+            NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
+                self?.saveCurrent(force: true)
+            }
+        ]
         timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in self?.tick() }
     }
 
     private func tick() {
+        guard !isStopping else { return }
         isPlaying = player.isPlaying
         if player.state == .error { failed = true }
-        let now = Double(player.time.intValue) / 1000
-        if now > 0 { started = true }
-        if !seeking { seconds = max(0, now) }
+        let now = max(0, Double(player.time.intValue) / 1000)
         duration = max(0, Double(player.media?.length.intValue ?? 0) / 1000)
+        // VLC reste souvent en état « buffering » pendant la lecture : on se fie aussi à isPlaying et au temps.
+        if player.state == .playing || player.state == .paused || (player.isPlaying && now > 0) {
+            started = true
+            if let target = pendingSeek, player.isSeekable, duration > 0 {
+                player.time = VLCTime(int: Int32(min(target, max(0, duration - 1)) * 1000))
+                pendingSeek = nil
+            }
+        }
+        if !seeking { seconds = now }
         saveCurrent(force: false)
         audio = tracks(player.audioTrackNames, player.audioTrackIndexes)
         subtitles = tracks(player.videoSubTitlesNames, player.videoSubTitlesIndexes)
@@ -58,30 +76,61 @@ final class PlayerModel: ObservableObject {
         }
     }
 
-    func toggle() { if player.isPlaying { player.pause() } else { player.play() } }
+    func toggle() {
+        guard !isStopping else { return }
+        if player.isPlaying {
+            player.pause()
+            saveCurrent(force: true)
+        } else {
+            player.play()
+        }
+    }
 
     func seek(to value: Double) {
+        guard !isStopping else { return }
         let target = min(max(0, value), max(0, duration - 1))
-        player.time = VLCTime(int: Int32(target * 1000))
+        if player.isSeekable && duration > 0 {
+            player.time = VLCTime(int: Int32(target * 1000))
+        } else {
+            pendingSeek = target
+        }
         seconds = target
     }
 
+    func requestResume(at position: Double) {
+        guard position > 0 else { return }
+        pendingSeek = position
+    }
+
     private var lastProgressSave = Date.distantPast
+    private var pendingSeek: Double?
+    private var isStopping = false
 
     private func saveCurrent(force: Bool = false) {
         let now = Date()
-        guard force || now.timeIntervalSince(lastProgressSave) >= 15 else { return }
+        guard !isStopping, pendingSeek == nil else { return }
+        guard force || now.timeIntervalSince(lastProgressSave) >= 5 else { return }
+        let position = max(0, Double(player.time.intValue) / 1000)
+        let length = max(0, Double(player.media?.length.intValue ?? 0) / 1000)
+        guard position >= 5, length > 0 else { return }
         lastProgressSave = now
-        onProgress?(max(0, Double(player.time.intValue) / 1000), max(0, Double(player.media?.length.intValue ?? 0) / 1000))
+        onProgress?(position, length)
     }
 
     func stop() {
+        guard !isStopping else { return }
         saveCurrent(force: true)
-        if let backgroundObserver { NotificationCenter.default.removeObserver(backgroundObserver); self.backgroundObserver = nil }
+        isStopping = true
+        lifecycleObservers.forEach { NotificationCenter.default.removeObserver($0) }
+        lifecycleObservers.removeAll()
         timer?.invalidate()
         timer = nil
-        player.stop()
+        pendingSeek = nil
+        let playerToStop = player
+        player.drawable = nil
         UIApplication.shared.isIdleTimerDisabled = false
+        // VLC stop may wait on its playback thread; do not block SwiftUI's main thread during dismissal.
+        DispatchQueue.global(qos: .userInitiated).async { playerToStop.stop() }
     }
 }
 
@@ -97,6 +146,7 @@ struct VideoSurface: UIViewRepresentable {
     }
 
     func updateUIView(_ uiView: UIView, context: Context) {}
+
 }
 
 struct PlayerView: View {
@@ -114,7 +164,10 @@ struct PlayerView: View {
             if model.failed {
                 VStack(spacing: 12) {
                     Text("Lecture impossible").font(.headline)
-                    Button("Réessayer") { model.start(request.url) }.buttonStyle(.borderedProminent)
+                    Button("Réessayer") {
+                        model.start(request.url)
+                        model.requestResume(at: request.startPosition)
+                    }.buttonStyle(.borderedProminent)
                 }
             } else if !model.started {
                 ProgressView().scaleEffect(1.5).allowsHitTesting(false)
@@ -126,9 +179,7 @@ struct PlayerView: View {
         .onAppear {
             model.onProgress = { position, duration in appModel.saveProgress(request, position: position, duration: duration) }
             model.start(request.url)
-            if request.startPosition > 0 {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { model.seek(to: request.startPosition) }
-            }
+            model.requestResume(at: request.startPosition)
         }
         .onDisappear { model.stop() }
     }
@@ -136,7 +187,10 @@ struct PlayerView: View {
     private var overlay: some View {
         VStack {
             HStack(spacing: 20) {
-                Button { dismiss() } label: { Image(systemName: "xmark").font(.title2).padding(8) }
+                Button {
+                    model.stop()
+                    dismiss()
+                } label: { Image(systemName: "xmark").font(.title2).padding(8) }
                 Text(request.title).font(.headline).lineLimit(1)
                 Spacer()
                 if model.audio.count > 1 {
