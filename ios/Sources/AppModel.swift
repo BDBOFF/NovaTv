@@ -162,12 +162,15 @@ final class AppModel: ObservableObject {
             url = client.movieURL(record.mediaId, ext: resolvedExt)
         } else if record.kind == "episode" {
             await load(.series)
-            guard self.client === client,
-                  let series = libraries[.series]?.entries.first(where: { $0.id == record.seriesId }),
+            // Don't require the series to be present in a loaded/filtered catalog: a
+            // synced history item is independently resolvable through Xtream series_info.
+            guard self.client === client, record.seriesId > 0,
                   let episodeList = try? await client.episodes(series: record.seriesId),
                   let episode = episodeList.first(where: { $0.id == record.mediaId }) else { return }
-            resolvedTitle = series.title
-            resolvedImage = series.image?.absoluteString ?? resolvedImage
+            if let series = libraries[.series]?.entries.first(where: { $0.id == record.seriesId }) {
+                resolvedTitle = series.title
+                resolvedImage = series.image?.absoluteString ?? resolvedImage
+            }
             resolvedSubtitle = "S\(episode.season) E\(episode.number) · \(episode.title)"
             resolvedExt = episode.ext
             url = client.episodeURL(episode)

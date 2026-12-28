@@ -6,17 +6,61 @@ import CryptoKit
 enum FirebaseResumeSync {
     private static let database = "https://samothtv-default-rtdb.europe-west1.firebasedatabase.app"
 
-    struct AndroidHistory: Decodable {
+    struct AndroidHistory {
         let kind: String
         let id: Int
         let title: String
-        let subtitle: String?
+        let subtitle: String
         let image: String?
-        let seriesId: Int?
-        let ext: String?
+        let seriesId: Int
+        let ext: String
         let position: Int64
         let duration: Int64
         let updatedAt: Int64
+
+        /// Parse chaque enfant indépendamment et tolère nombres stockés comme chaînes.
+        init?(firebase value: Any) {
+            guard let o = value as? [String: Any],
+                  let kind = o["kind"] as? String,
+                  let id = Self.integer(o["id"]), id > 0 else { return nil }
+            self.kind = kind
+            self.id = id
+            self.title = Self.decodeEntities(o["title"] as? String ?? "")
+            self.subtitle = Self.decodeEntities(o["subtitle"] as? String ?? "")
+            self.image = o["image"] as? String
+            self.seriesId = Self.integer(o["seriesId"]) ?? 0
+            self.ext = o["ext"] as? String ?? ""
+            self.position = Int64(Self.integer(o["position"]) ?? 0)
+            self.duration = Int64(Self.integer(o["duration"]) ?? 0)
+            self.updatedAt = Int64(Self.integer(o["updatedAt"]) ?? 0)
+        }
+
+        private static func integer(_ value: Any?) -> Int? {
+            if let n = value as? NSNumber { return n.intValue }
+            if let s = value as? String { return Int(s) }
+            return nil
+        }
+
+        private static func decodeEntities(_ input: String) -> String {
+            guard input.contains("&") else { return input }
+            var result = input
+            let named: [(String, String)] = [("&amp;", "&"), ("&quot;", "\""), ("&#39;", "'"), ("&#039;", "'"), ("&apos;", "'"), ("&lt;", "<"), ("&gt;", ">")]
+            for (entity, character) in named { result = result.replacingOccurrences(of: entity, with: character, options: .caseInsensitive) }
+            // Firebase/Xtream titles commonly use decimal or hexadecimal numeric entities.
+            let pattern = "&#(x[0-9a-fA-F]+|[0-9]+);"
+            guard let regex = try? NSRegularExpression(pattern: pattern) else { return result }
+            let ns = result as NSString
+            for match in regex.matches(in: result, range: NSRange(location: 0, length: ns.length)).reversed() {
+                let token = ns.substring(with: match.range(at: 1))
+                let scalar: UInt32?
+                if token.lowercased().hasPrefix("x") { scalar = UInt32(token.dropFirst(), radix: 16) }
+                else { scalar = UInt32(token, radix: 10) }
+                if let scalar, let unicode = UnicodeScalar(scalar) {
+                    result = (result as NSString).replacingCharacters(in: match.range, with: String(unicode))
+                }
+            }
+            return result
+        }
     }
 
     /// Identique à SyncManager.attach() pour les comptes Xtream Android.
@@ -38,11 +82,9 @@ enum FirebaseResumeSync {
                   let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
                   let history = root["h"] as? [String: Any] else { return [] }
             return history.values.compactMap { value in
-                guard let object = value as? [String: Any],
-                      let objectData = try? JSONSerialization.data(withJSONObject: object),
-                      let item = try? JSONDecoder().decode(AndroidHistory.self, from: objectData),
+                guard let item = AndroidHistory(firebase: value),
                       (item.kind == "movie" || item.kind == "episode"),
-                      item.id > 0, item.duration > 0, item.position > 0,
+                      item.duration > 0, item.position > 0,
                       Double(item.position) / Double(item.duration) < 0.95,
                       item.updatedAt > 0 else { return nil }
                 return item
