@@ -52,7 +52,7 @@ val buildConfig = tasks.register("iosBuildConfig") {
 }
 
 kotlin {
-    listOf(iosArm64(), iosSimulatorArm64()).forEach { t: KotlinNativeTarget ->
+    listOf(iosArm64(), iosSimulatorArm64(), iosX64()).forEach { t: KotlinNativeTarget ->
         t.binaries.framework {
             baseName = "Shared"
             isStatic = true

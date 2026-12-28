@@ -12,7 +12,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: iphone-${{ github.ref }}
+  group: ios-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -25,6 +25,7 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
+        with: { cache-read-only: false }
       - run: chmod +x gradlew && ./gradlew -p iphone compileKotlinIosArm64 --console=plain
 
   ipa:
@@ -38,6 +39,7 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
+        with: { cache-read-only: false }
       - uses: actions/cache@v4
         with:
           path: ~/.konan
@@ -71,7 +73,7 @@ jobs:
 
   essai:
     # Essai complet sur un iPhone simulé, avec un faux serveur IPTV et une fausse base de synchro
-    runs-on: macos-26
+    runs-on: macos-15-intel
     timeout-minutes: 90
     env:
       TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
@@ -81,15 +83,16 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
+        with: { cache-read-only: false }
       - uses: actions/cache@v4
         with:
           path: ~/.konan
-          key: konan-sim-${{ hashFiles('iphone/build.gradle.kts') }}
+          key: konan-simx64-${{ hashFiles('iphone/build.gradle.kts') }}
 
       - name: Compiler le code partagé (simulateur)
         run: |
           chmod +x gradlew
-          ./gradlew -p iphone linkReleaseFrameworkIosSimulatorArm64 -PBUILD_NUMBER=$BUILD_NUMBER --console=plain
+          ./gradlew -p iphone linkDebugFrameworkIosX64 -PBUILD_NUMBER=$BUILD_NUMBER --console=plain
 
       - name: Préparer le projet et les vidéos
         working-directory: iphone/App
@@ -106,7 +109,7 @@ jobs:
           EXTRA=40000 nohup python3 ../tests/server.py > ../tests/server.out 2>&1 &
           base=$(grep -oE 'DATABASE = "[^"]+"' ../../app/src/main/java/com/nova/tv/data/Sync.kt | cut -d'"' -f2 | sed 's#/$##')
           export TEST_RUNNER_SYNC_REWRITE="$base=>http://127.0.0.1:8899"
-          id=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k in sorted(d) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone 17')][-1])")
+          id=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k in sorted(d) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone 16')][-1])")
           xcodebuild test -workspace SamothTV.xcworkspace -scheme SamothTV -sdk iphonesimulator \
             -destination "id=$id" -derivedDataPath build -resultBundlePath ../essai.xcresult \
             CODE_SIGNING_ALLOWED=NO 2>&1 | grep -vE '^    (cd|export|/Applications)' | tail -n 400

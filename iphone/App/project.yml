@@ -23,8 +23,8 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         OTHER_LDFLAGS: ["$(inherited)", "-framework", "Shared", "-lc++", "-lz"]
         "FRAMEWORK_SEARCH_PATHS[sdk=iphoneos*]": ["$(inherited)", "$(SRCROOT)/../build/bin/iosArm64/releaseFramework"]
-        "FRAMEWORK_SEARCH_PATHS[sdk=iphonesimulator*]": ["$(inherited)", "$(SRCROOT)/../build/bin/iosSimulatorArm64/releaseFramework"]
-        "EXCLUDED_ARCHS[sdk=iphonesimulator*]": x86_64
+        "FRAMEWORK_SEARCH_PATHS[sdk=iphonesimulator*]": ["$(inherited)", "$(SRCROOT)/../build/bin/iosX64/debugFramework"]
+        "EXCLUDED_ARCHS[sdk=iphonesimulator*]": arm64
     info:
       path: Info.plist
       properties:
@@ -60,7 +60,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.samoth.tv.uitests
         GENERATE_INFOPLIST_FILE: "YES"
-        "EXCLUDED_ARCHS[sdk=iphonesimulator*]": x86_64
+        "EXCLUDED_ARCHS[sdk=iphonesimulator*]": arm64
 schemes:
   SamothTV:
     build:
