@@ -21,7 +21,9 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.samoth.tv
         TARGETED_DEVICE_FAMILY: "1,2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-        OTHER_LDFLAGS: ["$(inherited)", "-framework", "Shared", "-lc++", "-lz"]
+        # Shared et le système AVANT VLC : VLC exporte ses propres copies de libpng et harfbuzz,
+        # que l'affichage (Skia) prendrait sinon à la place des siennes (plantage à la première affiche PNG).
+        OTHER_LDFLAGS: ["-framework", "Shared", "-lc++", "-lz", "-lSystem", "$(inherited)"]
         "FRAMEWORK_SEARCH_PATHS[sdk=iphoneos*]": ["$(inherited)", "$(SRCROOT)/../build/bin/iosArm64/releaseFramework"]
         "FRAMEWORK_SEARCH_PATHS[sdk=iphonesimulator*]": ["$(inherited)", "$(SRCROOT)/../build/bin/iosX64/debugFramework"]
         "EXCLUDED_ARCHS[sdk=iphonesimulator*]": arm64

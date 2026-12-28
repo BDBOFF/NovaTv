@@ -69,10 +69,14 @@ jobs:
         run: |
           set -o pipefail
           (swift make-icon.swift ../../app/src/main/res/mipmap-xhdpi/ic_launcher.png Sources/Assets.xcassets/AppIcon.appiconset/icon.png
-          brew install xcodegen && xcodegen generate && pod install --repo-update
+          bash ../tests/xcodegen.sh generate && pod install --repo-update
           xcodebuild -workspace SamothTV.xcworkspace -scheme SamothTV -configuration Release -sdk iphoneos \
             -destination 'generic/platform=iOS' -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO BUILD_NUMBER=$BUILD_NUMBER build) 2>&1 | tee -a ../build.log
+          # L'appli ne doit prendre dans VLC que ses classes : tout autre nom est un mélange de bibliothèques
+          nm -m build/Build/Products/Release-iphoneos/SamothTV.app/SamothTV | grep 'from MobileVLCKit' > ../vlc.txt
+          grep -q VLCMediaPlayer ../vlc.txt
+          if grep -v 'VLC[A-Z][A-Za-z]* (from' ../vlc.txt; then echo "::error::Fonctions prises par erreur dans VLC"; exit 1; fi
           mkdir Payload
           cp -R build/Build/Products/Release-iphoneos/SamothTV.app Payload/
           zip -qry ../SamothTV.ipa Payload
@@ -141,8 +145,7 @@ jobs:
         working-directory: iphone/App
         run: |
           swift make-icon.swift ../../app/src/main/res/mipmap-xhdpi/ic_launcher.png Sources/Assets.xcassets/AppIcon.appiconset/icon.png
-          brew install xcodegen
-          xcodegen generate && pod install --repo-update
+          bash ../tests/xcodegen.sh generate && pod install --repo-update
 
       - name: Parcours sur iPhone simulé
         working-directory: iphone/App
