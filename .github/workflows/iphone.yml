@@ -16,6 +16,17 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  verif:
+    # Compile tout le Kotlin sous Linux : erreurs visibles en quelques minutes, sans attendre un Mac
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: chmod +x gradlew && ./gradlew -p iphone compileKotlinIosArm64 --console=plain
+
   ipa:
     runs-on: macos-15
     timeout-minutes: 90
