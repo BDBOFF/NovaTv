@@ -29,7 +29,10 @@ import kotlinx.coroutines.delay
 
 /** Petit message en bas de l'écran, comme les « toasts » Android. */
 class Toast private constructor(internal val text: String, internal val duration: Int) {
-    fun show() { current = this }
+    fun show() {
+        // Une appli iPhone ne se quitte pas avec « Retour » : ce message Android n'a pas de sens ici
+        if (!text.startsWith("Appuyez à nouveau sur Retour")) current = this
+    }
 
     companion object {
         const val LENGTH_SHORT = 0

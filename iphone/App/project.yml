@@ -23,7 +23,7 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         OTHER_LDFLAGS: ["$(inherited)", "-framework", "Shared", "-lc++", "-lz"]
         "FRAMEWORK_SEARCH_PATHS[sdk=iphoneos*]": ["$(inherited)", "$(SRCROOT)/../build/bin/iosArm64/releaseFramework"]
-        "FRAMEWORK_SEARCH_PATHS[sdk=iphonesimulator*]": ["$(inherited)", "$(SRCROOT)/../build/bin/iosSimulatorArm64/debugFramework"]
+        "FRAMEWORK_SEARCH_PATHS[sdk=iphonesimulator*]": ["$(inherited)", "$(SRCROOT)/../build/bin/iosSimulatorArm64/releaseFramework"]
         "EXCLUDED_ARCHS[sdk=iphonesimulator*]": x86_64
     info:
       path: Info.plist

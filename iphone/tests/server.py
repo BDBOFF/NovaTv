@@ -94,7 +94,7 @@ class H(BaseHTTPRequestHandler):
 
     def do_PATCH(self):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-        LOG.write("PATCH " + json.dumps(body, ensure_ascii=False) + "\n")
+        LOG.write(f"{time.time():.2f} PATCH " + json.dumps(body, ensure_ascii=False) + "\n")
         base = DB
         for p in self.node(): base = base.setdefault(p, {})
         for path, v in body.items():
@@ -106,7 +106,7 @@ class H(BaseHTTPRequestHandler):
 
     def do_GET(self):
         u = urlparse(self.path); q = {k: v[0] for k, v in parse_qs(u.query).items()}
-        LOG.write(f"GET {u.path} {q.get('action', '')} UA={self.headers.get('User-Agent')} R={self.headers.get('Range')}\n")
+        LOG.write(f"{time.time():.2f} GET {u.path} {q.get('action', '')} UA={self.headers.get('User-Agent')} R={self.headers.get('Range')}\n")
         if u.path == "/player_api.php": return self.send(json.dumps(api(q), ensure_ascii=False).encode())
         if u.path.startswith("/sync/"):
             n = DB
