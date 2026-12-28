@@ -1,0 +1,59 @@
+name: Build iPhone (code Android partagé)
+
+on:
+  push:
+    paths:
+      - 'iphone/**'
+      - 'app/src/**'
+      - '.github/workflows/iphone.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: iphone-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ipa:
+    runs-on: macos-15
+    timeout-minutes: 90
+    env:
+      TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+      BUILD_NUMBER: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/cache@v4
+        with:
+          path: ~/.konan
+          key: konan-${{ hashFiles('iphone/build.gradle.kts') }}
+
+      - name: Compiler le code partagé
+        run: |
+          set -o pipefail
+          chmod +x gradlew
+          ./gradlew -p iphone linkReleaseFrameworkIosArm64 -PBUILD_NUMBER=$BUILD_NUMBER --console=plain 2>&1 | tee iphone/build.log
+
+      - name: Fabriquer l'IPA (non signé)
+        working-directory: iphone/App
+        run: |
+          set -o pipefail
+          (swift make-icon.swift ../../app/src/main/res/mipmap-xhdpi/ic_launcher.png Sources/Assets.xcassets/AppIcon.appiconset/icon.png
+          brew install xcodegen && xcodegen generate && pod install --repo-update
+          xcodebuild -workspace SamothTV.xcworkspace -scheme SamothTV -configuration Release -sdk iphoneos \
+            -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO BUILD_NUMBER=$BUILD_NUMBER build) 2>&1 | tee -a ../build.log
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/SamothTV.app Payload/
+          zip -qry ../SamothTV.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with: { name: SamothTV-ipa, path: iphone/SamothTV.ipa }
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: { name: journal, path: iphone/build.log }

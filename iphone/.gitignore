@@ -1,0 +1,11 @@
+.gradle/
+.kotlin/
+build/
+App/*.xcodeproj
+App/*.xcworkspace
+App/Pods/
+App/Podfile.lock
+App/Info.plist
+App/build/
+App/Sources/Assets.xcassets/AppIcon.appiconset/icon.png
+*.ipa
