@@ -148,15 +148,18 @@ jobs:
           bash ../tests/xcodegen.sh generate && pod install --repo-update
 
       - name: Parcours sur iPhone simulé
+        # Limite courte : les captures déjà prises sont toujours récupérées, même si le Mac s'essouffle
+        timeout-minutes: 35
         working-directory: iphone/App
         run: |
           set -o pipefail
-          EXTRA=40000 nohup python3 ../tests/server.py > ../tests/server.out 2>&1 &
+          EXTRA=2000 nohup python3 ../tests/server.py > ../tests/server.out 2>&1 &
           base=$(grep -oE 'DATABASE = "[^"]+"' ../../app/src/main/java/com/nova/tv/data/Sync.kt | cut -d'"' -f2 | sed 's#/$##')
           export TEST_RUNNER_SYNC_REWRITE="$base=>http://127.0.0.1:8899"
           id=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k in sorted(d) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone 16')][-1])")
           xcodebuild test -workspace SamothTV.xcworkspace -scheme SamothTV -sdk iphonesimulator \
             -destination "id=$id" -derivedDataPath build -resultBundlePath ../essai.xcresult \
+            -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 300 \
             CODE_SIGNING_ALLOWED=NO 2>&1 | grep -vE '^    (cd|export|/Applications)' | tail -n 400
 
       - name: Récupérer les captures

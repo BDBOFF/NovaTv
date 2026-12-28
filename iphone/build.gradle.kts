@@ -24,6 +24,10 @@ val androidSources = tasks.register<Sync>("androidSources") {
     val extra = "import compat.*; import kotlin.concurrent.Volatile; import kotlinx.coroutines.IO"
     inputs.property("extra", extra)
     filter { line: String -> if (line.startsWith("package ")) "$line; $extra" else line }
+    // Gros catalogues : décodés film par film pour rester dans la mémoire permise par iOS
+    filesMatching("**/data/XtreamClient.kt") {
+        filter { line: String -> line.replace("json.parseToJsonElement(t)", "compat.parseLazy(json, t)") }
+    }
 }
 
 val buildConfig = tasks.register("iosBuildConfig") {

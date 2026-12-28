@@ -201,7 +201,12 @@ class File(val path: String) {
 
     private fun attr(key: String?): Any? = fm.attributesOfItemAtPath(path, null)?.get(key)
     fun exists(): Boolean = fm.fileExistsAtPath(path)
-    fun length(): Long = (attr(NSFileSize) as? NSNumber)?.longLongValue ?: 0L
+    /** iOS rend ce nombre tantôt en NSNumber, tantôt déjà converti en nombre Kotlin. */
+    fun length(): Long = when (val v = attr(NSFileSize)) {
+        is NSNumber -> v.longLongValue
+        is Number -> v.toLong()
+        else -> 0L
+    }
     fun lastModified(): Long = ((attr(NSFileModificationDate) as? NSDate)?.timeIntervalSince1970 ?: 0.0).times(1000).toLong()
     fun mkdirs(): Boolean = fm.createDirectoryAtPath(path, true, null, null)
     fun delete(): Boolean = fm.removeItemAtPath(path, null)
