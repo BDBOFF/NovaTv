@@ -47,7 +47,7 @@ jobs:
 
       - name: Reprendre le code partagé déjà compilé
         id: shared
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: iphone/build/bin/iosArm64/releaseFramework
           key: shared-iosArm64-releaseFramework-${{ hashFiles('iphone/src/**', 'app/src/main/java/**', 'iphone/*.kts') }}
@@ -58,6 +58,11 @@ jobs:
           set -o pipefail
           chmod +x gradlew
           ./gradlew -p iphone linkReleaseFrameworkIosArm64 --console=plain 2>&1 | tee iphone/build.log
+      - uses: actions/cache/save@v4
+        if: steps.shared.outputs.cache-hit != 'true'
+        with:
+          path: iphone/build/bin/iosArm64/releaseFramework
+          key: shared-iosArm64-releaseFramework-${{ hashFiles('iphone/src/**', 'app/src/main/java/**', 'iphone/*.kts') }}
 
       - name: Fabriquer l'IPA (non signé)
         working-directory: iphone/App
@@ -99,7 +104,7 @@ jobs:
 
       - name: Reprendre le code partagé déjà compilé
         id: shared
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: iphone/build/bin/iosX64/debugFramework
           key: shared-iosX64-debugFramework-${{ hashFiles('iphone/src/**', 'app/src/main/java/**', 'iphone/*.kts') }}
@@ -109,6 +114,11 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew -p iphone linkDebugFrameworkIosX64 --console=plain
+      - uses: actions/cache/save@v4
+        if: steps.shared.outputs.cache-hit != 'true'
+        with:
+          path: iphone/build/bin/iosX64/debugFramework
+          key: shared-iosX64-debugFramework-${{ hashFiles('iphone/src/**', 'app/src/main/java/**', 'iphone/*.kts') }}
 
       - name: Préparer le projet et les vidéos
         working-directory: iphone/App
