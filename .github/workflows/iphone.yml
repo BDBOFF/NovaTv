@@ -84,7 +84,21 @@ jobs:
         if: failure()
         with: { name: journal, path: iphone/build.log }
 
+  videos:
+    # Vidéos de test fabriquées sous Linux : sur Mac Intel, installer ffmpeg prend plus d'une heure
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          bash iphone/tests/media.sh
+          ls -l iphone/tests/media
+      - uses: actions/upload-artifact@v4
+        with: { name: videos, path: iphone/tests/media }
+
   essai:
+    needs: videos
     # Essai complet sur un iPhone simulé, avec un faux serveur IPTV et une fausse base de synchro
     runs-on: macos-15-intel
     timeout-minutes: 90
@@ -120,13 +134,15 @@ jobs:
           path: iphone/build/bin/iosX64/debugFramework
           key: shared-iosX64-debugFramework-${{ hashFiles('iphone/src/**', 'app/src/main/java/**', 'iphone/*.kts') }}
 
-      - name: Préparer le projet et les vidéos
+      - uses: actions/download-artifact@v4
+        with: { name: videos, path: iphone/tests/media }
+
+      - name: Préparer le projet
         working-directory: iphone/App
         run: |
           swift make-icon.swift ../../app/src/main/res/mipmap-xhdpi/ic_launcher.png Sources/Assets.xcassets/AppIcon.appiconset/icon.png
-          brew install xcodegen ffmpeg
+          brew install xcodegen
           xcodegen generate && pod install --repo-update
-          bash ../tests/media.sh
 
       - name: Parcours sur iPhone simulé
         working-directory: iphone/App
