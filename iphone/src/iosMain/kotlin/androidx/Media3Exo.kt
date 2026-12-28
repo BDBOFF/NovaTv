@@ -133,7 +133,7 @@ class ExoPlayer private constructor() : Player {
         scope.cancel()
         listeners.clear()
         loaded = false
-        native.release()
+        native.dispose()
     }
 
     private inline fun emit(block: Player.Listener.() -> Unit) = listeners.toList().forEach { it.block() }

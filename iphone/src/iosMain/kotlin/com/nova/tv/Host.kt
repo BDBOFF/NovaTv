@@ -24,7 +24,7 @@ interface NativePlayer {
     fun pause()
     fun stop()
     fun seekTo(ms: Long)
-    fun release()
+    fun dispose()
     fun positionMs(): Long
     fun durationMs(): Long
     /** 0 = arrêté, 1 = chargement, 2 = prêt, 3 = terminé, 4 = erreur. */

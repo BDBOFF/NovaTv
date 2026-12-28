@@ -67,7 +67,7 @@ final class VlcPlayer: NSObject, NativePlayer, VLCMediaPlayerDelegate {
         player.time = VLCTime(int: Int32(clamping: ms))
     }
 
-    func release() {
+    func dispose() {
         active = false
         player.delegate = nil
         video.onLayout = nil

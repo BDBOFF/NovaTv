@@ -9,7 +9,6 @@ plugins {
 
 // Secret fourni par GitHub Actions, comme pour l'APK (jamais écrit dans le dépôt)
 val tmdbKey: String = (project.findProperty("TMDB_API_KEY") as String?) ?: System.getenv("TMDB_API_KEY") ?: ""
-val buildNumber: Int = (project.findProperty("BUILD_NUMBER") as String?)?.toIntOrNull() ?: 1
 
 /**
  * Le code de l'appli iPhone EST le code de l'appli Android : on copie app/src/main/java au moment
@@ -30,9 +29,7 @@ val androidSources = tasks.register<Sync>("androidSources") {
 val buildConfig = tasks.register("iosBuildConfig") {
     val out = layout.buildDirectory.dir("generated/config")
     val key = tmdbKey
-    val number = buildNumber
     inputs.property("key", key)
-    inputs.property("number", number)
     outputs.dir(out)
     doLast {
         val f = out.get().file("com/nova/tv/BuildConfig.kt").asFile
@@ -43,8 +40,11 @@ val buildConfig = tasks.register("iosBuildConfig") {
 
             object BuildConfig {
                 const val TMDB_API_KEY = "$key"
-                const val VERSION_CODE = $number
-                const val VERSION_NAME = "1.$number"
+                /** Numéro de fabrication, lu dans l'appli installée (Info.plist). */
+                val VERSION_CODE: Int by lazy {
+                    (platform.Foundation.NSBundle.mainBundle.objectForInfoDictionaryKey("CFBundleVersion") as? String)?.toIntOrNull() ?: 1
+                }
+                val VERSION_NAME: String get() = "1.${'$'}VERSION_CODE"
             }
             """.trimIndent()
         )
