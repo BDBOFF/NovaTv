@@ -30,6 +30,7 @@ class SimpleDateFormat(private val pattern: String, private val locale: Locale) 
         }
 
     fun format(d: Date): String = ns.stringFromDate(NSDate.dateWithTimeIntervalSince1970(d.time / 1000.0))
+    fun format(ms: Long): String = format(Date(ms))
     fun parse(s: String): Date? =
         ns.dateFromString(s)?.let { Date((it.timeIntervalSince1970 * 1000).toLong()) } ?: throw ParseException("Date illisible : $s")
 }

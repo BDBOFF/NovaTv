@@ -6,7 +6,6 @@ import platform.Foundation.NSDate
 import platform.Foundation.NSLocale
 import platform.Foundation.NSTimeZone
 import platform.Foundation.NSUUID
-import platform.Foundation.displayNameForKey
 import platform.Foundation.NSLocaleLanguageCode
 import platform.Foundation.systemTimeZone
 import platform.Foundation.timeZoneWithName

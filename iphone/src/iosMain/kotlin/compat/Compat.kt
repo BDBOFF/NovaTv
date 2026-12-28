@@ -43,6 +43,16 @@ fun <K : Comparable<K>, V> Map<K, V>.toSortedMap(): Map<K, V> {
     return out
 }
 
+/** Table toujours triée par clé (les saisons d'une série) : très peu d'éléments, on retrie à la lecture. */
+class SortedMap<K : Comparable<K>, V>(private val m: LinkedHashMap<K, V> = LinkedHashMap()) : MutableMap<K, V> by m {
+    private fun sorted(): LinkedHashMap<K, V> = LinkedHashMap<K, V>().also { o -> m.entries.sortedBy { it.key }.forEach { o[it.key] = it.value } }
+    override val entries get() = sorted().entries
+    override val keys get() = sorted().keys
+    override val values get() = sorted().values
+}
+
+fun <K : Comparable<K>, V> sortedMapOf(): MutableMap<K, V> = SortedMap()
+
 fun InputStream.copyTo(out: OutputStream, bufferSize: Int = 8192): Long {
     val buf = ByteArray(bufferSize)
     var total = 0L

@@ -21,13 +21,13 @@ import platform.Foundation.NSError
 import platform.Foundation.NSHTTPURLResponse
 import platform.Foundation.NSMutableCharacterSet
 import platform.Foundation.NSMutableURLRequest
+import platform.Foundation.NSProcessInfo
 import platform.Foundation.NSString
 import platform.Foundation.NSURL
 import platform.Foundation.NSURLRequestReloadIgnoringLocalCacheData
 import platform.Foundation.NSURLSession
 import platform.Foundation.NSURLSessionConfiguration
 import platform.Foundation.URLQueryAllowedCharacterSet
-import platform.Foundation.addCharactersInString
 import platform.Foundation.create
 import platform.Foundation.dataTaskWithRequest
 import platform.Foundation.setHTTPBody
@@ -168,7 +168,13 @@ class OkHttpClient private constructor(b: Builder) {
     }
 }
 
-private fun toUrl(s: String): NSURL {
+/** Banc d'essai uniquement : redirige la base de synchro vers le faux serveur (variable absente sur un vrai iPhone). */
+private val testRewrite: Pair<String, String>? by lazy {
+    (NSProcessInfo.processInfo.environment["SAMOTH_TEST_REWRITE"] as? String)?.let { it.substringBefore("=>") to it.substringAfter("=>") }
+}
+
+private fun toUrl(raw: String): NSURL {
+    val s = testRewrite?.let { (from, to) -> if (raw.startsWith(from)) to + raw.removePrefix(from) else raw } ?: raw
     NSURL.URLWithString(s)?.let { return it }
     val allowed = NSMutableCharacterSet()
     allowed.formUnionWithCharacterSet(NSCharacterSet.URLQueryAllowedCharacterSet)
