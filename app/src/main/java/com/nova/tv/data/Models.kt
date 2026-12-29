@@ -158,6 +158,8 @@ data class History(
     val position: Long = 0,
     val duration: Long = 0,
     val updatedAt: Long = 0,
+    /** Série retirée de « Reprendre la lecture » : elle y revient dès qu'un épisode est relancé. */
+    val hidden: Boolean = false,
 ) {
     val progress: Float
         get() = if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f

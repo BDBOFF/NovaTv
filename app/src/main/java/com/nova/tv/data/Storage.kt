@@ -160,7 +160,9 @@ class Storage(context: Context) {
         for (r in remoteHistory) {
             val key = k(r.kind, r.id)
             val local = mine[key]
-            if (local == null || r.updatedAt > local.updatedAt) mine[key] = r.copy(accountId = accountId)
+            if (local == null || r.updatedAt > local.updatedAt ||
+                (r.updatedAt == local.updatedAt && r.hidden && !local.hidden)
+            ) mine[key] = r.copy(accountId = accountId)
         }
         for ((key, at) in removedHistory) {
             val local = mine[key]

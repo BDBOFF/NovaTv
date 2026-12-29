@@ -700,10 +700,48 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return history().filter { h ->
             when (h.kind) {
                 Kind.MOVIE -> h.progress in 0.02f..0.94f
-                Kind.EPISODE -> seen.add(h.seriesId) && (h.progress in 0.02f..0.94f || h.progress > 0.94f)
+                Kind.EPISODE -> seen.add(h.seriesId) && !h.hidden && (h.progress in 0.02f..0.94f || h.progress > 0.94f)
                 else -> false
             }
         }.take(20)
+    }
+
+    /** Menu d'appui long sur un titre de « Reprendre la lecture » (nextKey : tuile voisine à sélectionner ensuite). */
+    data class ResumeMenu(val history: History, val tileKey: String, val nextKey: String?)
+
+    var resumeMenu by mutableStateOf<ResumeMenu?>(null)
+
+    fun openResumeMenu(t: Tile, neighbours: List<Tile>? = null) {
+        val h = t.history ?: return
+        val scope = when (tab) {
+            MainTab.MOVIES -> Scope.MOVIES
+            MainTab.SERIES -> Scope.SERIES
+            else -> Scope.ALL
+        }
+        val row = neighbours ?: railsCache[scope]?.firstOrNull { it.key == "resume" }?.tiles.orEmpty()
+        val i = row.indexOfFirst { it.key == t.key }
+        val next = if (i < 0) null else row.getOrNull(i + 1) ?: row.getOrNull(i - 1)
+        resumeMenu = ResumeMenu(h, t.key, next?.key)
+    }
+
+    /** Sélectionne une tuile après la fermeture du menu ; on abandonne si elle n'est pas à l'écran. */
+    fun focusTile(key: String) {
+        focus.target = key
+        viewModelScope.launch {
+            kotlinx.coroutines.delay(1500)
+            if (focus.target == key) focus.target = null
+        }
+    }
+
+    /**
+     * Retire un titre de « Reprendre la lecture », sur tous les appareils (synchro).
+     * Film : la position est oubliée. Série : seule la vignette est masquée, les épisodes vus restent marqués.
+     */
+    fun removeFromResume(h: History) {
+        if (h.kind == Kind.EPISODE) {
+            val last = (if (h.seriesId > 0) lastEpisodeOf(h.seriesId) else null) ?: h
+            storage.saveHistory(last.copy(hidden = true, updatedAt = System.currentTimeMillis()))
+        } else storage.removeHistory(accId, h.kind, h.id)
     }
 
     // ============================================================= TMDB / fiches

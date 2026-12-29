@@ -102,8 +102,12 @@ fun openExplore(vm: AppViewModel, t: Tile, scope: Scope): Boolean {
     return true
 }
 
-/** Appui long sur une tuile : ajout / retrait des favoris avec confirmation. */
-fun longPressFav(vm: AppViewModel, context: android.content.Context, t: Tile) {
+/** Appui long sur une tuile : menu pour une reprise de lecture, sinon ajout / retrait des favoris. */
+fun longPressFav(vm: AppViewModel, context: android.content.Context, t: Tile, neighbours: List<Tile>? = null) {
+    if (t.history != null) {
+        vm.openResumeMenu(t, neighbours)
+        return
+    }
     vm.toggleFavTile(t)?.let { android.widget.Toast.makeText(context, it, android.widget.Toast.LENGTH_SHORT).show() }
 }
 
