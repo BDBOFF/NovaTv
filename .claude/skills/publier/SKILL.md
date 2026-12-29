@@ -30,9 +30,9 @@ Le hook `guard_secrets.py` bloque le commit s'il voit un secret : ne jamais le c
 ```bash
 export GH_TOKEN=
 sleep 8
-id=$(gh api "repos/BDBOFF/NovaTv/actions/runs?branch=main" --jq '.workflow_runs[0].id')
+id=$(gh api "repos/BDBOFF/SamothTV/actions/runs?branch=main" --jq '.workflow_runs[0].id')
 for i in $(seq 1 55); do
-  s=$(gh api repos/BDBOFF/NovaTv/actions/runs/$id --jq '"\(.head_sha[0:7]) \(.status) \(.conclusion) \(.run_number)"')
+  s=$(gh api repos/BDBOFF/SamothTV/actions/runs/$id --jq '"\(.head_sha[0:7]) \(.status) \(.conclusion) \(.run_number)"')
   case "$s" in *completed*) echo "$s"; break;; esac; sleep 10
 done
 ```
@@ -44,18 +44,18 @@ Vérifie que `head_sha` correspond bien au commit envoyé.
 Les journaux complets ne sont pas téléchargeables. Récupère l'étape en échec et les annotations :
 
 ```bash
-gh api repos/BDBOFF/NovaTv/actions/runs/$id/jobs --jq '.jobs[0].steps[] | "\(.name): \(.conclusion)"'
-j=$(gh api repos/BDBOFF/NovaTv/actions/runs/$id/jobs --jq '.jobs[0].id')
-gh api repos/BDBOFF/NovaTv/check-runs/$j/annotations --jq '.[].message' | grep -iv "node\|deprecat\|ubuntu"
+gh api repos/BDBOFF/SamothTV/actions/runs/$id/jobs --jq '.jobs[0].steps[] | "\(.name): \(.conclusion)"'
+j=$(gh api repos/BDBOFF/SamothTV/actions/runs/$id/jobs --jq '.jobs[0].id')
+gh api repos/BDBOFF/SamothTV/check-runs/$j/annotations --jq '.[].message' | grep -iv "node\|deprecat\|ubuntu"
 ```
 
-- Étape « Préparer la clé de signature » en échec : un secret GitHub manque, c'est au propriétaire de le créer (dépôt BDBOFF/NovaTv > Settings > Secrets and variables > Actions > Repository secrets). Lui expliquer simplement.
+- Étape « Préparer la clé de signature » en échec : un secret GitHub manque, c'est au propriétaire de le créer (dépôt BDBOFF/SamothTV > Settings > Secrets and variables > Actions > Repository secrets). Lui expliquer simplement.
 - Étape « Compiler l'APK » en échec : erreur Kotlin. Relire le diff ligne par ligne (imports, smart cast sur variable nullable, types de `buildMap`, API trop récente pour minSdk 21), corriger, revenir à l'étape 2. Recommencer jusqu'au vert.
 
 ## 5. Vérifier la publication
 
 ```bash
-gh api repos/BDBOFF/NovaTv/releases/latest --jq '"\(.tag_name) \(.assets[0].name) \(.assets[0].size)"'
+gh api repos/BDBOFF/SamothTV/releases/latest --jq '"\(.tag_name) \(.assets[0].name) \(.assets[0].size)"'
 ```
 
 La release doit être `build-<numéro de la fabrication>` avec `NovaTV.apk`.

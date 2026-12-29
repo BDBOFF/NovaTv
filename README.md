@@ -19,7 +19,7 @@ Un seul APK pour Android TV, Google TV, box Android, tablettes et téléphones (
 
 ## Télécharger
 
-Dernière version : **[NovaTV.apk](https://github.com/BDBOFF/NovaTv/releases/latest/download/NovaTV.apk)**
+Dernière version : **[NovaTV.apk](https://github.com/BDBOFF/SamothTV/releases/latest/download/NovaTV.apk)**
 
 Installation sur la TV : app **Downloader** (entrer le lien ci-dessus), clé USB + gestionnaire de fichiers, ou **Send Files to TV**.
 Autoriser l'installation d'applications inconnues pour l'app utilisée (Paramètres → Sécurité / Applications).
