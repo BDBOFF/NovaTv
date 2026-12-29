@@ -620,6 +620,71 @@ fun ResumeDialog(vm: AppViewModel) {
     }
 }
 
+/** Appui long sur un titre de « Reprendre la lecture » : le supprimer des reprises ou gérer les favoris. */
+@Composable
+fun ResumeMenuDialog(vm: AppViewModel) {
+    val menu = vm.resumeMenu ?: return
+    val h = menu.history
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val isTv = LocalDevice.current.isTv
+    val first = remember { FocusRequester() }
+    val series = h.kind == com.nova.tv.data.Kind.EPISODE
+    val favTile = if (series) vm.seriesById[h.seriesId]?.let { vm.seriesTile(it) } else vm.moviesById[h.id]?.let { vm.movieTile(it) }
+
+    // À la télécommande, la sélection revient sur la rangée et non en haut de l'écran
+    fun close(nextKey: String?) {
+        vm.resumeMenu = null
+        if (!isTv) return
+        if (nextKey != null) vm.focusTile(nextKey) else vm.focusTabsRequest++
+    }
+    LaunchedEffect(Unit) {
+        delay(100); runCatching { first.requestFocus() }
+    }
+    BackHandler { close(menu.tileKey) }
+    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.75f)).trapFocus(), contentAlignment = Alignment.Center) {
+        Column(
+            Modifier
+                .padding(20.dp)
+                .widthIn(max = 520.dp)
+                .clip(RoundedCornerShape(18.dp))
+                .background(Nova.Surface)
+                .border(1.dp, Nova.Line, RoundedCornerShape(18.dp))
+                .padding(26.dp),
+        ) {
+            Text(h.title, style = Type.H1, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.height(6.dp))
+            Text(
+                if (series) "La série disparaîtra de « Reprendre la lecture ». Elle y reviendra si vous relancez un épisode."
+                else "Le film disparaîtra de « Reprendre la lecture » et sa position sera oubliée.",
+                style = Type.Body, color = Nova.Muted,
+            )
+            Spacer(Modifier.height(20.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                NovaButton(
+                    "Supprimer des reprises",
+                    onClick = {
+                        vm.removeFromResume(h)
+                        close(menu.nextKey)
+                    },
+                    primary = true, focusRequester = first,
+                )
+                if (favTile != null) {
+                    NovaButton(
+                        if (vm.isFav(favTile.kind, favTile.id)) "Retirer des favoris" else "Ajouter aux favoris",
+                        onClick = {
+                            vm.toggleFavTile(favTile)?.let {
+                                android.widget.Toast.makeText(context, it, android.widget.Toast.LENGTH_SHORT).show()
+                            }
+                            close(menu.tileKey)
+                        },
+                    )
+                }
+                NovaButton("Annuler", onClick = { close(menu.tileKey) })
+            }
+        }
+    }
+}
+
 /**
  * Fenêtre "modale" : la sélection ne peut pas sortir de la boîte de dialogue,
  * les flèches ne font plus bouger l'écran qui est derrière.

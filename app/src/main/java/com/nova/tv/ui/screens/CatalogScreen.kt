@@ -76,7 +76,7 @@ fun CatalogScreen(vm: AppViewModel, type: ContentType) {
         vm.categoriesOf(type).forEach { add(CatEntry(it.id, it.name, vm.count(type, it.id))) }
     }
 
-    val tiles by produceState<List<Tile>?>(null, selected, sort, type, vm.movies, vm.series, vm.storage.favorites, vm.storage.showAdult) {
+    val tiles by produceState<List<Tile>?>(null, selected, sort, type, vm.movies, vm.series, vm.storage.favorites, vm.storage.showAdult, vm.storage.history) {
         value = withContext(Dispatchers.Default) {
             if (isMovie) {
                 val all = vm.visibleMovies()
@@ -93,7 +93,8 @@ fun CatalogScreen(vm: AppViewModel, type: ContentType) {
                     sort == SortMode.RATING -> base.sortedByDescending { it.rating ?: 0.0 }
                     else -> base.sortedByDescending { it.added }
                 }
-                sorted.map { vm.movieTile(it) }
+                if (selected == Special.RESUME) sorted.map { vm.movieTile(it).copy(history = vm.resumeOf(Kind.MOVIE, it.id)) }
+                else sorted.map { vm.movieTile(it) }
             } else {
                 val all = vm.visibleSeries()
                 val base = when (selected) {
@@ -162,7 +163,7 @@ fun CatalogScreen(vm: AppViewModel, type: ContentType) {
                                     onClick = { openTile(vm, t) },
                                     showTitle = true,
                                     fill = true,
-                                    onLongClick = { longPressFav(vm, context, t) },
+                                    onLongClick = { longPressFav(vm, context, t, list) },
                                 )
                             }
                         }

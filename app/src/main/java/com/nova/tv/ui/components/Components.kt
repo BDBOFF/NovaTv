@@ -146,6 +146,14 @@ fun FocusBox(
                 runCatching { requester.requestFocus() }
             }
         }
+        val targeted = memory.target == memoryKey
+        LaunchedEffect(targeted) {
+            if (targeted) {
+                delay(120)
+                runCatching { requester.requestFocus() }
+                memory.target = null
+            }
+        }
     }
 
     Box(
@@ -450,12 +458,13 @@ fun PosterCard(
 }
 
 @Composable
-fun LandscapeCard(tile: Tile, onClick: () -> Unit, modifier: Modifier = Modifier, onFocused: () -> Unit = {}) {
+fun LandscapeCard(tile: Tile, onClick: () -> Unit, modifier: Modifier = Modifier, onFocused: () -> Unit = {}, onLongClick: (() -> Unit)? = null) {
     Column(modifier.width(CardSize.LandW)) {
         FocusBox(
             onClick = onClick,
             modifier = Modifier.width(CardSize.LandW).height(CardSize.LandH),
             memoryKey = tile.key,
+            onLongClick = onLongClick,
             onFocused = onFocused,
         ) { focused ->
             NetImage(tile.image, Modifier.fillMaxSize(), fallbackText = tile.title)
@@ -642,7 +651,7 @@ fun RailRow(
                 when (rail.style) {
                     RailStyle.POSTER -> PosterCard(t, { onTileClick(t) }, onFocused = { onTileFocused(t) }, onLongClick = onTileLongClick?.let { f -> { f(t) } })
                     RailStyle.RANK -> RankCard(t, { onTileClick(t) }, onFocused = { onTileFocused(t) }, onLongClick = onTileLongClick?.let { f -> { f(t) } })
-                    RailStyle.LANDSCAPE -> LandscapeCard(t, { onTileClick(t) }, onFocused = { onTileFocused(t) })
+                    RailStyle.LANDSCAPE -> LandscapeCard(t, { onTileClick(t) }, onFocused = { onTileFocused(t) }, onLongClick = onTileLongClick?.let { f -> { f(t) } })
                     RailStyle.CHANNEL -> {
                         val (now, p) = channelInfo(t)
                         ChannelTileCard(t, { onTileClick(t) }, nowTitle = now, progress = p, onFocused = { onTileFocused(t) }, onLongClick = onTileLongClick?.let { f -> { f(t) } })

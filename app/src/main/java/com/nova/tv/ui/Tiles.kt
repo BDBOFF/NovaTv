@@ -1,5 +1,8 @@
 package com.nova.tv.ui
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import com.nova.tv.data.Channel
 import com.nova.tv.data.History
 
@@ -67,6 +70,9 @@ enum class Scope { ALL, MOVIES, SERIES }
 class FocusMemory {
     val last = HashMap<String, String>()
     val pending = HashSet<String>()
+
+    /** Élément à sélectionner tout de suite (après la fermeture d'une fenêtre, sur TV). */
+    var target by mutableStateOf<String?>(null)
 }
 
 object Special {
