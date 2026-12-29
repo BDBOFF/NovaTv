@@ -75,10 +75,14 @@ final class AppModel: ObservableObject {
     @Published var resumeChoice: (request: PlayRequest, record: PlaybackRecord)?
     @Published private(set) var playbackRecords: [PlaybackRecord] = []
     private let historyKey = "localPlaybackHistory.v1"
+    /// Titres retirés de « Reprendre la lecture » : masqués tant qu'ils n'ont pas été relancés après cette date.
+    @Published private var removals: [String: Date] = [:]
+    private let removalsKey = "resumeRemovals.v1"
     private var loading = Set<MediaKind>()
 
     init() {
         playbackRecords = (try? JSONDecoder().decode([PlaybackRecord].self, from: UserDefaults.standard.data(forKey: historyKey) ?? Data())) ?? []
+        removals = (try? JSONDecoder().decode([String: Date].self, from: UserDefaults.standard.data(forKey: removalsKey) ?? Data())) ?? [:]
         if let account = AccountStore.load() { client = XtreamClient(account: account) }
     }
 
@@ -89,13 +93,35 @@ final class AppModel: ObservableObject {
     }
 
     func history(for kind: String? = nil) -> [PlaybackRecord] {
-        playbackRecords.filter { $0.accountKey == accountKey && (kind == nil || $0.kind == kind!) && $0.duration > 0 && $0.position / $0.duration < 0.95 }
+        playbackRecords.filter { $0.accountKey == accountKey && (kind == nil || $0.kind == kind!) && $0.duration > 0 && $0.position / $0.duration < 0.95 && !isRemoved($0) }
             .sorted { $0.updatedAt > $1.updatedAt }
+    }
+
+    private func isRemoved(_ record: PlaybackRecord) -> Bool {
+        var keys = ["all", "\(record.kind)_\(record.mediaId)"]
+        if record.kind == "episode" && record.seriesId > 0 { keys.append("series_\(record.seriesId)") }
+        return keys.contains { key in
+            guard let date = removals["\(record.accountKey)|\(key)"] else { return false }
+            return record.updatedAt <= date
+        }
+    }
+
+    private func saveRemovals() {
+        if let data = try? JSONEncoder().encode(removals) { UserDefaults.standard.set(data, forKey: removalsKey) }
+    }
+
+    /// Appui long > « Supprimer des reprises ». Pour une série, tous ses épisodes en cours quittent la rangée.
+    /// Le titre revient dès qu'il est relancé. Reste sur cet iPhone : la synchro iOS est en lecture seule.
+    func removeFromResume(_ record: PlaybackRecord) {
+        let isSeries = record.kind == "episode" && record.seriesId > 0
+        let key = isSeries ? "series_\(record.seriesId)" : "\(record.kind)_\(record.mediaId)"
+        removals["\(record.accountKey)|\(key)"] = max(Date(), record.updatedAt)
+        saveRemovals()
     }
 
     func record(for request: PlayRequest) -> PlaybackRecord? {
         guard !request.isLive else { return nil }
-        return playbackRecords.first { $0.accountKey == accountKey && $0.kind == request.kind && $0.mediaId == request.mediaId }
+        return playbackRecords.first { $0.accountKey == accountKey && $0.kind == request.kind && $0.mediaId == request.mediaId && !($0.kind == "movie" && isRemoved($0)) }
     }
 
     private func store(_ record: PlaybackRecord) {
@@ -191,7 +217,13 @@ final class AppModel: ObservableObject {
         var newest = Dictionary(playbackRecords.filter { $0.accountKey == accountKey }.map { ($0.id, $0) }, uniquingKeysWith: { first, second in
             first.updatedAt >= second.updatedAt ? first : second
         })
-        for item in remote {
+        for (key, date) in remote.removals {
+            let fullKey = "\(accountKey)|\(key)"
+            let removedAt = Date(timeIntervalSince1970: Double(date) / 1000.0)
+            if removedAt > removals[fullKey] ?? .distantPast { removals[fullKey] = removedAt }
+        }
+        saveRemovals()
+        for item in remote.items {
             let record = PlaybackRecord(
                 accountKey: accountKey, kind: item.kind, mediaId: item.id, seriesId: item.seriesId ?? 0,
                 title: item.title, subtitle: item.subtitle ?? "", imageURL: item.image,

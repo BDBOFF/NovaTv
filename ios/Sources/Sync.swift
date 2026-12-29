@@ -17,6 +17,8 @@ enum FirebaseResumeSync {
         let position: Int64
         let duration: Int64
         let updatedAt: Int64
+        /// Série retirée de « Reprendre la lecture » sur Android.
+        let hidden: Bool
 
         /// Parse chaque enfant indépendamment et tolère nombres stockés comme chaînes.
         init?(firebase value: Any) {
@@ -33,6 +35,7 @@ enum FirebaseResumeSync {
             self.position = Int64(Self.integer(o["position"]) ?? 0)
             self.duration = Int64(Self.integer(o["duration"]) ?? 0)
             self.updatedAt = Int64(Self.integer(o["updatedAt"]) ?? 0)
+            self.hidden = (o["hidden"] as? NSNumber)?.boolValue ?? false
         }
 
         private static func integer(_ value: Any?) -> Int? {
@@ -70,28 +73,42 @@ enum FirebaseResumeSync {
         return SHA256.hash(data: Data(input.utf8)).map { String(format: "%02x", $0) }.joined()
     }
 
-    static func fetch(account: Account) async -> [AndroidHistory] {
+    struct RemoteHistory {
+        var items: [AndroidHistory] = []
+        /// Suppressions faites sur Android (clé « movie_12 », « series_34 » ou « all ») et leur date en millisecondes.
+        var removals: [String: Int64] = [:]
+    }
+
+    static func fetch(account: Account) async -> RemoteHistory {
         let urlString = "\(database)/sync/\(syncID(for: account)).json"
-        guard let url = URL(string: urlString) else { return [] }
+        guard let url = URL(string: urlString) else { return RemoteHistory() }
         var request = URLRequest(url: url)
         request.httpMethod = "GET"
         request.timeoutInterval = 12
         do {
             let (data, response) = try await URLSession.shared.data(for: request)
             guard (response as? HTTPURLResponse).map({ (200..<300).contains($0.statusCode) }) == true,
-                  let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-                  let history = root["h"] as? [String: Any] else { return [] }
-            return history.values.compactMap { value in
-                guard let item = AndroidHistory(firebase: value),
-                      (item.kind == "movie" || item.kind == "episode"),
-                      item.duration > 0, item.position > 0,
-                      Double(item.position) / Double(item.duration) < 0.95,
-                      item.updatedAt > 0 else { return nil }
-                return item
+                  let root = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { return RemoteHistory() }
+            var result = RemoteHistory()
+            for (key, value) in root["hx"] as? [String: Any] ?? [:] {
+                if let date = value as? NSNumber { result.removals[key] = date.int64Value }
             }
+            if let date = root["hclear"] as? NSNumber { result.removals["all"] = date.int64Value }
+            let entries = (root["h"] as? [String: Any] ?? [:]).values.compactMap { AndroidHistory(firebase: $0) }
+            for item in entries where item.hidden {
+                let key = item.seriesId > 0 ? "series_\(item.seriesId)" : "\(item.kind)_\(item.id)"
+                result.removals[key] = max(result.removals[key] ?? 0, item.updatedAt)
+            }
+            result.items = entries.filter { item in
+                (item.kind == "movie" || item.kind == "episode")
+                    && item.duration > 0 && item.position > 0
+                    && Double(item.position) / Double(item.duration) < 0.95
+                    && item.updatedAt > 0
+            }
+            return result
         } catch {
             // Synchronisation facultative : aucun message, journal, ni plantage hors ligne.
-            return []
+            return RemoteHistory()
         }
     }
 }

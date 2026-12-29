@@ -155,6 +155,12 @@ struct HomeView: View {
                                                     .font(.caption).lineLimit(2).frame(width: 116, alignment: .leading)
                                             }.foregroundColor(.white)
                                         }.buttonStyle(.plain)
+                                        .contextMenu {
+                                            Button { model.resume(record) } label: { Label("Reprendre", systemImage: "play.fill") }
+                                            Button(role: .destructive) { model.removeFromResume(record) } label: {
+                                                Label("Supprimer des reprises", systemImage: "trash")
+                                            }
+                                        }
                                     }
                                 }
                             }
