@@ -15,7 +15,7 @@ class LicenseManager(context: Context) {
 
     companion object {
         const val TRIAL_DAYS = 3
-        const val BUY_URL = "https://github.com/BDBOFF/NovaTv"
+        const val BUY_URL = "https://github.com/BDBOFF/SamothTV"
         const val STORE_ID = 0
         val offers: List<Offer> = emptyList()
     }

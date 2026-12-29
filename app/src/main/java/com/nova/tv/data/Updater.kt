@@ -19,7 +19,7 @@ data class UpdateInfo(val version: Int, val url: String)
 
 /** Mise à jour intégrée : vérifie la dernière version publiée sur GitHub et l'installe. */
 object Updater {
-    private const val REPO = "BDBOFF/NovaTv"
+    private const val REPO = "BDBOFF/SamothTV"
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
 
     suspend fun check(): UpdateInfo? = withContext(Dispatchers.IO) {

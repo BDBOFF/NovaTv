@@ -18,7 +18,7 @@ data class UpdateInfo(val version: Int, val url: String)
  * on ouvre la page de la nouvelle version, à installer avec Sideloadly.
  */
 object Updater {
-    private const val REPO = "BDBOFF/NovaTv"
+    private const val REPO = "BDBOFF/SamothTV"
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
     private var page: String? = null
 
