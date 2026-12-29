@@ -127,7 +127,6 @@ Mises en place le 26/11/2026, elles s'appliquent à chaque session sur ce dépô
 ## Ce qui reste à faire
 
 - **À confirmer sur la TV** : après « Supprimer des reprises », la sélection passe sur la tuile voisine (`FocusMemory.target`).
-- **Ménage à proposer** : `AppModel.swift`, `SamothTVApp.swift`, `Sync.swift` et `Xtream.swift` à la racine de `main` sont des restes de l'ancienne appli iPhone.
 - **À confirmer (build 44)** : le catalogue se met à jour seul au retour sur l'appli après plus de 6 heures, sans saccade de l'image. Si ça saccade, reporter la mise à jour tant qu'une vidéo est en cours.
 - **Boutique Lemon Squeezy** : quand le propriétaire l'aura créée, renseigner `STORE_ID` et `BUY_URL` dans `data/License.kt` et les liens d'achat du site.
 - **Organisation GitHub SamothTV** : après le transfert des dépôts, mettre à jour `REPO` dans `data/Updater.kt`, le lien fixe de l'APK, le workflow et l'adresse du site (`samothtv.github.io`). Ancien chemin `BDBOFF/novatv` : GitHub redirige, mais à remplacer.
